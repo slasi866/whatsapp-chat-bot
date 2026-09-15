@@ -34,6 +34,10 @@ export interface Tenant {
   plan: string;
   monthly_quota: number;
   model: string | null;
+  llm_provider: string | null;
+  llm_base_url: string | null;
+  llm_key_enc: string | null;
+  objective: 'penjualan' | 'layanan';
   persona: string;
   language: string;
   greeting: string | null;

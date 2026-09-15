@@ -71,7 +71,9 @@ function pageQuery({ limit, offset } = {}, extra = '') {
 export const endpoints = {
   me: () => api.get('/me'),
 
+  listProviders: () => api.get('/providers'),
   diagnoseLlm: (model) => api.get(`/diagnostics/llm${model ? `?model=${encodeURIComponent(model)}` : ''}`),
+  diagnoseTenantLlm: (id) => api.get(`/tenants/${id}/diagnostics/llm`),
 
   listTenants: (paging) => api.get(`/tenants${pageQuery(paging)}`),
   createTenant: (body) => api.post('/tenants', body),

@@ -1,4 +1,4 @@
-import { h } from '../core/dom.js';
+import { h, mount } from '../core/dom.js';
 import { endpoints } from '../core/api.js';
 import { isAdmin, store } from '../core/store.js';
 import { go } from '../core/router.js';
@@ -6,6 +6,7 @@ import { toast } from '../core/toast.js';
 import { confirmDialog, infoDialog } from '../core/modal.js';
 import { pageHead } from '../components/shell.js';
 import { skeletonTable } from '../components/feedback.js';
+import { openMetaGuide } from '../components/meta-guide.js';
 import {
   button,
   card,
@@ -27,11 +28,9 @@ const LANGUAGES = [
   { value: 'jv', label: 'Basa Jawa' },
 ];
 
-const MODELS = [
-  { value: '', label: 'Default platform' },
-  { value: 'pesat-flash', label: 'pesat-flash' },
-  { value: 'pesat-pro', label: 'pesat-pro' },
-  { value: 'pesat-lite', label: 'pesat-lite' },
+const OBJECTIVES = [
+  { value: 'penjualan', label: 'Penjualan, bot mengarahkan ke langkah berikutnya' },
+  { value: 'layanan', label: 'Layanan, bot menjawab lalu selesai' },
 ];
 
 const PLANS = [
@@ -52,11 +51,16 @@ export function skeleton() {
 export async function render() {
   const tenant = store.tenant;
   const admin = isAdmin();
+  const { providers, platform_default: platformDefault } = await endpoints.listProviders();
 
   const fields = {
     name: input({ id: 's-name', value: tenant.name }),
     language: select({ id: 's-lang', value: tenant.language, options: LANGUAGES }),
-    model: select({ id: 's-model', value: tenant.model ?? '', options: MODELS }),
+    objective: select({
+      id: 's-objective',
+      value: tenant.objective ?? 'penjualan',
+      options: OBJECTIVES,
+    }),
     escalation: input({ id: 's-esc', value: tenant.escalation_number ?? '' }),
     persona: textarea({ id: 's-persona', value: tenant.persona ?? '', rows: 6 }),
     greeting: input({ id: 's-greeting', value: tenant.greeting ?? '' }),
@@ -69,6 +73,8 @@ export async function render() {
     }),
   };
 
+  // Commercial fields exist only for the platform owner. A tenant sending them
+  // is refused by the API, so they are not rendered at all.
   const adminFields = admin
     ? {
         plan: select({ id: 's-plan', value: tenant.plan, options: PLANS }),
@@ -76,6 +82,70 @@ export async function render() {
         status: select({ id: 's-status', value: tenant.status, options: STATUSES }),
       }
     : null;
+
+  // --- Model provider ----------------------------------------------------
+
+  const providerSelect = select({
+    id: 's-provider',
+    value: tenant.llm_provider ?? 'pesat',
+    options: providers.map((provider) => ({ value: provider.id, label: provider.label })),
+  });
+  const modelInput = input({
+    id: 's-model',
+    value: tenant.model ?? '',
+    placeholder: `default platform: ${platformDefault.model}`,
+  });
+  const llmKeyInput = input({
+    id: 's-llm-key',
+    type: 'password',
+    placeholder: tenant.llm_key_set ? 'tersimpan, kosongkan bila tidak diubah' : 'kosong = pakai key platform',
+  });
+  const baseUrlInput = input({
+    id: 's-base-url',
+    value: tenant.llm_base_url ?? '',
+    placeholder: 'https://...',
+  });
+
+  const modelHint = h('span', { class: 'hint' });
+  const baseUrlField = field({
+    label: 'Base URL endpoint',
+    id: 's-base-url',
+    control: baseUrlInput,
+    hint: 'Wajib untuk provider Lain-lain. Harus https dan berformat OpenAI-compatible.',
+  });
+
+  /** Only a custom endpoint needs a URL, so the field appears with it. */
+  function syncProvider() {
+    const chosen = providers.find((provider) => provider.id === providerSelect.value);
+    baseUrlField.hidden = chosen?.base_url !== null;
+    modelHint.textContent = chosen?.example_models?.length
+      ? `Contoh model: ${chosen.example_models.join(', ')}. Kosongkan untuk mengikuti default platform.`
+      : 'Masukkan nama model sesuai dokumentasi provider Anda.';
+  }
+  providerSelect.addEventListener('change', syncProvider);
+  syncProvider();
+
+  const diagButton = button({
+    label: 'Cek provider tenant ini',
+    iconName: 'zap',
+    onClick: async () => {
+      setLoading(diagButton, true);
+      try {
+        const result = await endpoints.diagnoseTenantLlm(store.tenantId);
+        await showDiagnostics(result);
+      } catch (error) {
+        // A failing provider answers with 502 and a body worth reading, which
+        // the client throws as an error message.
+        await infoDialog({
+          title: 'Provider tidak bisa dihubungi',
+          description: 'Bot tidak akan bisa membalas sampai ini beres.',
+          content: notice(error.message, 'danger'),
+        });
+      } finally {
+        setLoading(diagButton, false);
+      }
+    },
+  });
 
   const errorSlot = h('div', {});
   const saveButton = button({ label: 'Simpan perubahan', variant: 'primary', type: 'submit' });
@@ -91,7 +161,10 @@ export async function render() {
         const body = {
           name: fields.name.value,
           language: fields.language.value,
-          model: fields.model.value,
+          objective: fields.objective.value,
+          model: modelInput.value,
+          llm_provider: providerSelect.value,
+          llm_base_url: baseUrlInput.value,
           escalation_number: fields.escalation.value,
           persona: fields.persona.value,
           greeting: fields.greeting.value,
@@ -99,6 +172,8 @@ export async function render() {
           wa_phone_number_id: fields.phone.value,
         };
         if (fields.token.value) body.wa_access_token = fields.token.value;
+        // Sent only when touched, so saving the form does not wipe a stored key.
+        if (llmKeyInput.value) body.llm_api_key = llmKeyInput.value;
         if (adminFields) {
           body.plan = adminFields.plan.value;
           body.monthly_quota = Number(adminFields.quota.value);
@@ -109,9 +184,10 @@ export async function render() {
           const result = await endpoints.updateTenant(store.tenantId, body);
           store.tenant = result.tenant;
           fields.token.value = '';
+          llmKeyInput.value = '';
           toast('Pengaturan disimpan.', 'success');
-        } catch (error) {
-          errorSlot.replaceChildren(notice(error.message, 'danger'));
+        } catch (requestError) {
+          errorSlot.replaceChildren(notice(requestError.message, 'danger'));
         } finally {
           setLoading(saveButton, false);
         }
@@ -132,10 +208,10 @@ export async function render() {
               field({ label: 'Nama company', id: 's-name', control: fields.name }),
               field({ label: 'Bahasa balasan', id: 's-lang', control: fields.language }),
               field({
-                label: 'Model',
-                id: 's-model',
-                control: fields.model,
-                hint: 'Kosongkan untuk mengikuti default platform.',
+                label: 'Tujuan bot',
+                id: 's-objective',
+                control: fields.objective,
+                hint: 'Menentukan apakah bot mengarahkan ke pembelian atau hanya menjawab.',
               }),
               field({
                 label: 'Nomor agent untuk eskalasi',
@@ -160,31 +236,71 @@ export async function render() {
           ),
         ),
       ),
+
       card(
-        cardHead('Sambungan WhatsApp'),
+        cardHead('Model AI'),
         cardBody(
           h(
             'div',
             { class: 'col', style: { gap: '16px' } },
+            notice(
+              'Kosongkan API key untuk memakai key platform, dan tagihannya ikut kami. Kalau Anda mengisi key sendiri, panggilan model memakai akun Anda dan ditagih langsung oleh provider tersebut.',
+              'info',
+            ),
             h(
               'div',
               { class: 'grid form' },
+              field({ label: 'Provider', id: 's-provider', control: providerSelect }),
+              h(
+                'div',
+                { class: 'field' },
+                h('label', { for: 's-model', text: 'Model' }),
+                modelInput,
+                modelHint,
+              ),
               field({
-                label: 'Phone number ID',
-                id: 's-phone',
-                control: fields.phone,
-                hint: 'Penentu tenant mana yang menerima pesan masuk.',
-              }),
-              field({
-                label: 'Access token baru',
-                id: 's-token',
-                control: fields.token,
-                hint: 'Token lama tidak bisa ditampilkan karena tersimpan terenkripsi.',
+                label: 'API key provider',
+                id: 's-llm-key',
+                control: llmKeyInput,
+                hint: 'Disimpan terenkripsi dan tidak bisa dibaca kembali.',
               }),
             ),
+            baseUrlField,
+            h('div', { class: 'row' }, diagButton),
           ),
         ),
       ),
+
+      card(
+        cardHead(
+          'Sambungan WhatsApp',
+          button({
+            label: 'Panduan ambil token Meta',
+            iconName: 'info',
+            size: 'sm',
+            onClick: () => openMetaGuide(),
+          }),
+        ),
+        cardBody(
+          h(
+            'div',
+            { class: 'grid form' },
+            field({
+              label: 'Phone number ID',
+              id: 's-phone',
+              control: fields.phone,
+              hint: 'Penentu tenant mana yang menerima pesan masuk.',
+            }),
+            field({
+              label: 'Access token baru',
+              id: 's-token',
+              control: fields.token,
+              hint: 'Token lama tidak bisa ditampilkan karena tersimpan terenkripsi.',
+            }),
+          ),
+        ),
+      ),
+
       adminFields &&
         card(
           cardHead('Komersial'),
@@ -212,12 +328,11 @@ export async function render() {
             ),
           ),
         ),
+
       h('div', { class: 'row' }, saveButton),
       errorSlot,
     ),
   );
-
-  // --- Admin-only destructive actions ------------------------------------
 
   const dangerCard = admin
     ? card(
@@ -292,11 +407,41 @@ export async function render() {
     'div',
     {},
     pageHead('Pengaturan', `${tenant.name} · ${tenant.slug}`),
-    h(
-      'div',
-      { class: 'col', style: { gap: '16px', maxWidth: '860px' } },
-      form,
-      dangerCard,
-    ),
+    h('div', { class: 'col', style: { gap: '16px', maxWidth: '860px' } }, form, dangerCard),
   );
+
+  // --- Helpers -----------------------------------------------------------
+
+  function showDiagnostics(result) {
+    const rows = [
+      ['Provider', result.provider],
+      ['Model', result.model],
+      ['Endpoint', result.base_url],
+      ['Terjangkau', result.reachable ? 'ya' : 'tidak'],
+      ['Tool calling didukung', result.tool_calling ? 'ya' : 'TIDAK'],
+      ['Tool yang dipanggil', (result.tools_called ?? []).join(', ') || '-'],
+      ['Waktu respons', `${result.elapsed_ms} ms`],
+      ['Token input/output', `${result.input_tokens} / ${result.output_tokens}`],
+    ];
+    return infoDialog({
+      title: 'Diagnosa provider tenant',
+      description: result.tool_calling
+        ? 'Tool calling berfungsi, jadi eskalasi ke agent dan penangkapan lead akan jalan.'
+        : 'Tool calling TIDAK berfungsi pada provider ini. Bot tetap membalas, tetapi eskalasi dan penangkapan lead akan mati diam-diam.',
+      wide: true,
+      content: h(
+        'div',
+        { class: 'col', style: { gap: '8px' } },
+        rows.map(([label, value]) =>
+          h(
+            'div',
+            { class: 'row' },
+            h('span', { class: 'muted t-sm', style: { minWidth: '190px' }, text: label }),
+            h('span', { class: 'strong', text: String(value) }),
+          ),
+        ),
+        result.reply_preview && h('div', { class: 'passage-text', text: result.reply_preview }),
+      ),
+    });
+  }
 }

@@ -13,7 +13,8 @@ import {
 } from '../lib/llm';
 import { buildSystemMessage } from '../lib/prompt';
 import { retrieve } from '../lib/rag';
-import { getTenantById, getTenantToken } from '../lib/tenants';
+import { getTenantById, getTenantToken, resolveLlmConfig } from '../lib/tenants';
+import { checkMoneyClaims } from '../lib/guardrail';
 import { createWhatsAppClient } from '../lib/whatsapp';
 import { checkRateLimit } from '../lib/ratelimit';
 import { claimMessageQuota, recordTokens } from '../lib/usage';
@@ -145,14 +146,14 @@ async function generateReply(
     messages.push({ role: 'user', content: userText });
   }
 
-  const model = tenant.model ?? env.DEFAULT_MODEL;
+  const config = await resolveLlmConfig(env, tenant);
 
   let inputTokens = 0;
   let outputTokens = 0;
   let text = '';
 
   for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-    const result = await complete(env, model, messages, true);
+    const result = await complete(config, messages, true);
     inputTokens += result.inputTokens;
     outputTokens += result.outputTokens;
 
@@ -179,7 +180,52 @@ async function generateReply(
   }
 
   await recordTokens(env, tenant.id, inputTokens, outputTokens);
+
+  // Last gate before the customer sees it. A price the passages do not support
+  // is a commitment the business would have to honour or retract, so the reply
+  // is withheld and a person takes over instead.
+  const verdict = checkMoneyClaims(text, chunks);
+  if (!verdict.ok) {
+    console.error(
+      `blocked unsupported money claim tenant=${tenant.id} conversation=${conversation.id} ` +
+        `amounts=${verdict.unsupported.join(',')}`,
+    );
+    await setConversationStatus(env, conversation.id, 'human');
+    await notifyAgent(
+      env,
+      tenant,
+      conversation,
+      whatsapp,
+      'high',
+      `Bot hendak menyebut angka yang tidak ada di knowledge base (${verdict.unsupported.join(', ')}). Balasan ditahan, mohon dijawab manual.`,
+    );
+    return 'Untuk angka pastinya saya cek dulu ke tim kami ya, sebentar akan dibalas.';
+  }
+
   return text || (tenant.fallback_message ?? DEFAULT_FALLBACK);
+}
+
+/** Sends the escalation alert to the tenant's agent number, if they set one. */
+async function notifyAgent(
+  env: Env,
+  tenant: Tenant,
+  conversation: Conversation,
+  whatsapp: ReturnType<typeof createWhatsAppClient>,
+  urgency: string,
+  reason: string,
+): Promise<void> {
+  if (!tenant.escalation_number) return;
+
+  const alert = [
+    `[${urgency.toUpperCase()}] Eskalasi WhatsApp - ${tenant.name}`,
+    `Kontak: ${conversation.contact_name ?? conversation.contact_wa_id} (${conversation.contact_wa_id})`,
+    `Alasan: ${reason}`,
+  ].join('\n');
+
+  // A failed agent alert must not fail the customer's reply.
+  await whatsapp.sendText(tenant.escalation_number, alert).catch((error) => {
+    console.error(`escalation alert failed tenant=${tenant.id}`, error);
+  });
 }
 
 async function runTool(
@@ -196,18 +242,7 @@ async function runTool(
     const reason = String(input.reason ?? 'Customer requested a human agent');
     const urgency = String(input.urgency ?? 'normal');
     await setConversationStatus(env, conversation.id, 'human');
-
-    if (tenant.escalation_number) {
-      const alert = [
-        `[${urgency.toUpperCase()}] Eskalasi WhatsApp - ${tenant.name}`,
-        `Kontak: ${conversation.contact_name ?? conversation.contact_wa_id} (${conversation.contact_wa_id})`,
-        `Alasan: ${reason}`,
-      ].join('\n');
-      // A failed agent alert must not fail the customer's reply.
-      await whatsapp.sendText(tenant.escalation_number, alert).catch((error) => {
-        console.error(`escalation alert failed tenant=${tenant.id}`, error);
-      });
-    }
+    await notifyAgent(env, tenant, conversation, whatsapp, urgency, reason);
     return 'Escalated. A human agent has been notified and now owns this conversation.';
   }
 

@@ -8,10 +8,12 @@ import {
   getTenantToken,
   invalidateTenantCache,
   publicTenant,
+  resolveLlmConfig,
 } from '../lib/tenants';
 import { deleteDocument, getDocument, ingestDocument, retrieve } from '../lib/rag';
 import { getDailyUsage, getMonthlyUsage } from '../lib/usage';
 import { complete } from '../lib/llm';
+import { type LlmConfig, PROVIDERS, PROVIDER_IDS, findProvider } from '../lib/providers';
 import { appendMessage, setConversationStatus } from '../lib/conversations';
 import { createWhatsAppClient, isWithinServiceWindow } from '../lib/whatsapp';
 import type { Conversation } from '../types';
@@ -27,6 +29,7 @@ admin.use('/me', authenticate);
 admin.use('/tenants', authenticate);
 admin.use('/tenants/*', authenticate);
 admin.use('/diagnostics/*', authenticate);
+admin.use('/providers', authenticate);
 
 /** Clamped paging. Callers that send nothing keep the previous behaviour. */
 function paging(c: { req: { query: (key: string) => string | undefined } }, fallback: number, max: number) {
@@ -68,6 +71,8 @@ const MAX = {
   wa_business_id: 64,
   model: 64,
   language: 8,
+  llm_provider: 24,
+  llm_base_url: 300,
 } as const;
 
 const MAX_QUOTA = 10_000_000;
@@ -120,14 +125,44 @@ function validateTenantFields(body: Record<string, unknown>): string | null {
     if (!plan || !(plan in PLANS)) return `plan harus salah satu dari ${Object.keys(PLANS).join(', ')}`;
   }
 
+  // Model names are only checked against a list for the platform's own
+  // provider. Once a tenant points at OpenAI, DeepSeek or Anthropic, the valid
+  // names are the vendor's and change without us, so a whitelist here would
+  // only block working configurations.
   if ('model' in body) {
     const model = str(body.model);
-    // An empty model means "follow the platform default", so it stays legal.
-    if (model && !MODELS.has(model)) return `model harus salah satu dari ${[...MODELS].join(', ')}`;
+    const provider = 'llm_provider' in body ? str(body.llm_provider) : null;
+    const usesPlatform = !provider || provider === 'pesat';
+    if (model && usesPlatform && !MODELS.has(model)) {
+      return `untuk provider PesatRouter, model harus salah satu dari ${[...MODELS].join(', ')}`;
+    }
+    if (model && !/^[a-zA-Z0-9._:@/-]{1,64}$/.test(model)) {
+      return 'model hanya boleh huruf, angka, dan tanda . _ : @ / -';
+    }
   }
 
   if ('status' in body && body.status !== 'active' && body.status !== 'suspended') {
     return 'status harus active atau suspended';
+  }
+
+  if ('objective' in body && body.objective !== 'penjualan' && body.objective !== 'layanan') {
+    return 'objective harus penjualan atau layanan';
+  }
+
+  if ('llm_provider' in body) {
+    const provider = str(body.llm_provider);
+    if (provider && !PROVIDER_IDS.has(provider)) {
+      return `llm_provider harus salah satu dari ${[...PROVIDER_IDS].join(', ')}`;
+    }
+    // A custom endpoint has no built-in URL, so one has to be supplied.
+    if (provider === 'custom' && !str(body.llm_base_url)) {
+      return 'provider custom butuh llm_base_url';
+    }
+  }
+
+  const baseUrl = str(body.llm_base_url);
+  if (baseUrl && !/^https:\/\/[^\s]+$/.test(baseUrl)) {
+    return 'llm_base_url harus URL https';
   }
 
   if ('monthly_quota' in body) {
@@ -191,6 +226,11 @@ admin.post('/tenants', requireAdmin, async (c) => {
   const accessToken = str(body.wa_access_token);
   const tokenEnc = accessToken ? await encryptSecret(accessToken, c.env.ENCRYPTION_KEY) : null;
 
+  // A tenant may bring its own model key, in which case it pays its own
+  // inference bill. Encrypted with the same platform key as the WhatsApp token.
+  const llmKey = str(body.llm_api_key);
+  const llmKeyEnc = llmKey ? await encryptSecret(llmKey, c.env.ENCRYPTION_KEY) : null;
+
   // Returned once, never recoverable afterwards.
   const apiKey = generateApiKey();
   const id = newId('tnt');
@@ -200,8 +240,9 @@ admin.post('/tenants', requireAdmin, async (c) => {
     await c.env.DB.prepare(
       `INSERT INTO tenants (id, name, slug, wa_phone_number_id, wa_business_id, wa_token_enc,
          api_key_hash, status, plan, monthly_quota, model, persona, language, greeting,
-         fallback_message, escalation_number, business_hours, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         fallback_message, escalation_number, business_hours,
+         llm_provider, llm_base_url, llm_key_enc, objective, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         id,
@@ -220,6 +261,10 @@ admin.post('/tenants', requireAdmin, async (c) => {
         str(body.fallback_message),
         normalizePhone(body.escalation_number),
         str(body.business_hours),
+        str(body.llm_provider),
+        str(body.llm_base_url),
+        llmKeyEnc,
+        str(body.objective) ?? 'penjualan',
         at,
         at,
       )
@@ -265,6 +310,9 @@ const EDITABLE = [
   'business_hours',
   'wa_phone_number_id',
   'wa_business_id',
+  'llm_provider',
+  'llm_base_url',
+  'objective',
 ] as const;
 
 admin.patch('/tenants/:tenantId', requireTenantAccess, async (c) => {
@@ -302,6 +350,13 @@ admin.patch('/tenants/:tenantId', requireTenantAccess, async (c) => {
   if (str(body.wa_access_token)) {
     sets.push('wa_token_enc = ?');
     values.push(await encryptSecret(str(body.wa_access_token) as string, c.env.ENCRYPTION_KEY));
+  }
+  if ('llm_api_key' in body) {
+    const supplied = str(body.llm_api_key);
+    sets.push('llm_key_enc = ?');
+    // An explicitly empty value clears the key and returns the tenant to the
+    // platform credentials, which is the only way to undo "bring your own key".
+    values.push(supplied ? await encryptSecret(supplied, c.env.ENCRYPTION_KEY) : null);
   }
   // Plan, quota, and status are commercial settings, so tenants cannot edit them.
   if (c.get('role') === 'admin') {
@@ -571,13 +626,12 @@ admin.get('/tenants/:tenantId/leads', requireTenantAccess, async (c) => {
  * Escalation and lead capture both depend on it, and when a router silently
  * ignores tools they fail quietly, which is the worst way for them to fail.
  */
-admin.get('/diagnostics/llm', requireAdmin, async (c) => {
-  const model = c.req.query('model') || c.env.DEFAULT_MODEL;
+async function probeLlm(config: LlmConfig) {
   const started = Date.now();
+  const base = { provider: config.provider, model: config.model, base_url: config.baseUrl };
   try {
     const result = await complete(
-      c.env,
-      model,
+      config,
       [
         {
           role: 'system',
@@ -588,29 +642,70 @@ admin.get('/diagnostics/llm', requireAdmin, async (c) => {
       ],
       true,
     );
-    return c.json({
-      model,
-      reachable: true,
-      tool_calling: result.toolCalls.length > 0,
-      tools_called: result.toolCalls.map((call) => call.function.name),
-      finish_reason: result.finishReason,
-      reply_preview: result.text.slice(0, 200),
-      input_tokens: result.inputTokens,
-      output_tokens: result.outputTokens,
-      elapsed_ms: Date.now() - started,
-    });
+    return {
+      ok: true as const,
+      body: {
+        ...base,
+        reachable: true,
+        tool_calling: result.toolCalls.length > 0,
+        tools_called: result.toolCalls.map((call) => call.function.name),
+        finish_reason: result.finishReason,
+        reply_preview: result.text.slice(0, 200),
+        input_tokens: result.inputTokens,
+        output_tokens: result.outputTokens,
+        elapsed_ms: Date.now() - started,
+      },
+    };
   } catch (error) {
-    return c.json(
-      {
-        model,
+    return {
+      ok: false as const,
+      body: {
+        ...base,
         reachable: false,
         tool_calling: false,
         error: error instanceof Error ? error.message : String(error),
         elapsed_ms: Date.now() - started,
       },
-      502,
-    );
+    };
   }
+}
+
+/** The provider list, so the console can offer them without hardcoding. */
+admin.get('/providers', async (c) =>
+  c.json({
+    providers: PROVIDERS.map((provider) => ({
+      id: provider.id,
+      label: provider.label,
+      wire: provider.wire,
+      base_url: provider.baseUrl,
+      example_models: provider.exampleModels,
+    })),
+    platform_default: { model: c.env.DEFAULT_MODEL, base_url: c.env.LLM_BASE_URL },
+  }),
+);
+
+/** Platform credentials, which is what a tenant without its own key uses. */
+admin.get('/diagnostics/llm', requireAdmin, async (c) => {
+  const spec = findProvider('pesat');
+  const probe = await probeLlm({
+    provider: 'pesat',
+    wire: spec?.wire ?? 'openai',
+    baseUrl: c.env.LLM_BASE_URL,
+    apiKey: c.env.LLM_API_KEY,
+    model: c.req.query('model') || c.env.DEFAULT_MODEL,
+  });
+  return c.json(probe.body, probe.ok ? 200 : 502);
+});
+
+/**
+ * The same check against whatever one tenant is actually configured to use,
+ * which is what matters once a client brings its own provider and key.
+ */
+admin.get('/tenants/:tenantId/diagnostics/llm', requireTenantAccess, async (c) => {
+  const tenant = await loadTenant(c.env, c.req.param('tenantId'));
+  if (!tenant) return c.json({ error: 'Not found' }, 404);
+  const probe = await probeLlm(await resolveLlmConfig(c.env, tenant));
+  return c.json(probe.body, probe.ok ? 200 : 502);
 });
 
 admin.get('/tenants/:tenantId/usage', requireTenantAccess, async (c) => {

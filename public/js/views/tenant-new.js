@@ -15,6 +15,7 @@ import {
   textarea,
 } from '../components/ui.js';
 import { infoDialog } from '../core/modal.js';
+import { openMetaGuide } from '../components/meta-guide.js';
 import { go, tenantPath } from '../core/router.js';
 import { toast } from '../core/toast.js';
 
@@ -141,7 +142,15 @@ export async function render() {
     ),
     h('div', { style: { height: '16px' } }),
     card(
-      cardHead('Sambungan WhatsApp'),
+      cardHead(
+        'Sambungan WhatsApp',
+        button({
+          label: 'Panduan ambil token Meta',
+          iconName: 'info',
+          size: 'sm',
+          onClick: () => openMetaGuide(),
+        }),
+      ),
       cardBody(
         h(
           'div',
