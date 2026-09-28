@@ -1,8 +1,12 @@
 import { Hono } from 'hono';
-import type { Env, InboundJob } from '../types';
+import type { Env, InboundJob, Tenant } from '../types';
 import { verifyMetaSignature } from '../lib/signature';
-import { getTenantByPhoneNumberId } from '../lib/tenants';
-import { claimMessage } from '../lib/conversations';
+import { decryptSecret } from '../lib/crypto';
+import { getTenantByPhoneNumberId, getTenantToken } from '../lib/tenants';
+import { createWhatsAppClient } from '../lib/whatsapp';
+import { enqueueJob, storeInboundJob } from '../lib/jobs';
+import { recordReceipt } from '../lib/outbox';
+import { nowSeconds } from '../lib/ids';
 
 const webhook = new Hono<{ Bindings: Env }>();
 
@@ -24,8 +28,8 @@ interface MetaMessage {
   type: string;
   text?: { body: string };
   interactive?: {
-    button_reply?: { title: string };
-    list_reply?: { title: string };
+    button_reply?: { id?: string; title: string };
+    list_reply?: { id?: string; title: string };
   };
   timestamp?: string;
 }
@@ -34,7 +38,7 @@ interface MetaChangeValue {
   metadata?: { phone_number_id?: string };
   contacts?: Array<{ profile?: { name?: string }; wa_id?: string }>;
   messages?: MetaMessage[];
-  statuses?: unknown[];
+  statuses?: Array<{ id: string; status: string; timestamp?: string; errors?: Array<{ message?: string; title?: string }> }>;
 }
 
 interface MetaWebhookBody {
@@ -54,23 +58,67 @@ function readText(message: MetaMessage): string | null {
   return null;
 }
 
+/** The id of a tapped button or list row, used to recover the full option text. */
+function readChoiceId(message: MetaMessage): string | null {
+  if (message.type !== 'interactive') return null;
+  return message.interactive?.button_reply?.id ?? message.interactive?.list_reply?.id ?? null;
+}
+
+/**
+ * Advisor replies take tens of seconds (model plus image), so the customer is
+ * shown blue ticks and a ⏳ reaction the moment the message lands. Skipped for
+ * a conversation an agent owns: the agent, not the bot, answers there.
+ */
+async function instantAck(env: Env, tenant: Tenant, jobs: InboundJob[]): Promise<void> {
+  try {
+    const wa = createWhatsAppClient(env, tenant.wa_phone_number_id as string, await getTenantToken(env, tenant));
+    for (const job of jobs) {
+      const owner = await env.DB.prepare('SELECT status FROM conversations WHERE tenant_id = ? AND contact_wa_id = ?')
+        .bind(tenant.id, job.from).first<{ status: string }>();
+      await wa.markRead(job.waMessageId);
+      if (owner?.status !== 'human' && !job.mediaType) await wa.react(job.from, job.waMessageId, '⏳');
+    }
+  } catch (error) {
+    console.warn('instant ack skipped', error);
+  }
+}
+
 /**
  * Meta retries any webhook it does not see acknowledged within seconds, so
  * this handler only validates, deduplicates, and enqueues. All model and
  * network work happens in the queue consumer.
  */
+/**
+ * Checks the signature against the platform App Secret, and, for a number
+ * that lives in the client's own Meta app, against that tenant's stored
+ * secret. Without the second case such a tenant's messages are dropped
+ * silently, which is indistinguishable from a webhook that was never set up.
+ */
+async function verifyInbound(env: Env, raw: string, signature: string | null, body: MetaWebhookBody): Promise<boolean> {
+  if (await verifyMetaSignature(raw, signature, env.META_APP_SECRET)) return true;
+
+  const seen = new Set<string>();
+  for (const entry of body.entry ?? []) {
+    for (const change of entry.changes ?? []) {
+      const phoneNumberId = change.value?.metadata?.phone_number_id;
+      if (!phoneNumberId || seen.has(phoneNumberId)) continue;
+      seen.add(phoneNumberId);
+      const tenant = await getTenantByPhoneNumberId(env, phoneNumberId);
+      if (!tenant?.wa_app_secret_enc) continue;
+      const secret = await decryptSecret(tenant.wa_app_secret_enc, env.ENCRYPTION_KEY);
+      if (await verifyMetaSignature(raw, signature, secret)) return true;
+    }
+  }
+  return false;
+}
+
 webhook.post('/whatsapp', async (c) => {
   const raw = await c.req.text();
-  const valid = await verifyMetaSignature(
-    raw,
-    c.req.header('x-hub-signature-256') ?? null,
-    c.env.META_APP_SECRET,
-  );
-  if (!valid) {
-    console.warn('rejected webhook with invalid signature');
-    return c.text('Forbidden', 403);
-  }
+  const signature = c.req.header('x-hub-signature-256') ?? null;
 
+  // The body is parsed before the signature is checked, because which secret
+  // signed it depends on which app owns the number, and that is only known
+  // from the payload. Nothing is trusted or acted on until the check passes.
   let body: MetaWebhookBody;
   try {
     body = JSON.parse(raw) as MetaWebhookBody;
@@ -78,14 +126,20 @@ webhook.post('/whatsapp', async (c) => {
     return c.text('Bad Request', 400);
   }
 
+  if (!await verifyInbound(c.env, raw, signature, body)) {
+    console.warn('rejected webhook with invalid signature');
+    return c.text('Forbidden', 403);
+  }
+
   const jobs: InboundJob[] = [];
+  const acks: Array<{ tenant: Tenant; jobs: InboundJob[] }> = [];
 
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
       const value = change.value;
       const phoneNumberId = value?.metadata?.phone_number_id;
       // Delivery and read receipts carry no message to answer.
-      if (!phoneNumberId || !value?.messages?.length) continue;
+      if (!phoneNumberId || !value) continue;
 
       const tenant = await getTenantByPhoneNumberId(c.env, phoneNumberId);
       if (!tenant) {
@@ -93,34 +147,39 @@ webhook.post('/whatsapp', async (c) => {
         continue;
       }
 
-      const contactName = value.contacts?.[0]?.profile?.name ?? null;
+      for (const receipt of value.statuses ?? []) {
+        await recordReceipt(c.env, tenant.id, receipt.id, receipt.status, Number(receipt.timestamp ?? 0),
+          receipt.errors?.map((error) => error.message ?? error.title ?? 'Delivery failed').join('; ') ?? null);
+      }
 
-      for (const message of value.messages) {
+      const fresh: InboundJob[] = [];
+      for (const message of value.messages ?? []) {
         const text = readText(message);
-        if (!text) {
-          console.info(`ignoring unsupported message type=${message.type}`);
-          continue;
-        }
-        // Duplicate deliveries are dropped here, before any spend.
-        if (!(await claimMessage(c.env, message.id, tenant.id))) continue;
-
-        jobs.push({
+        const choiceId = readChoiceId(message);
+        const job: InboundJob = {
           tenantId: tenant.id,
           phoneNumberId,
           waMessageId: message.id,
           from: message.from,
-          contactName,
-          text,
+          contactName: value.contacts?.find((contact) => contact.wa_id === message.from)?.profile?.name ?? null,
+          text: text || `[${message.type}]`,
           timestamp: Number(message.timestamp ?? 0),
-        });
+          ...(!text ? { mediaType: message.type } : {}),
+          ...(choiceId ? { choiceId } : {}),
+        };
+        if (await storeInboundJob(c.env, job)) { jobs.push(job); fresh.push(job); }
       }
+      if (tenant.bot_mode === 'advisor' && fresh.length && tenant.wa_token_enc) acks.push({ tenant, jobs: fresh });
+      if (value.messages?.length) await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
+        .bind(nowSeconds(), tenant.id).run();
     }
   }
 
-  if (jobs.length === 1) {
-    await c.env.INBOUND.send(jobs[0] as InboundJob);
-  } else if (jobs.length > 1) {
-    await c.env.INBOUND.sendBatch(jobs.map((body_) => ({ body: body_ })));
+  for (const job of jobs) await enqueueJob(c.env, job);
+  for (const ack of acks) {
+    // Off the response path: Meta gets its 200 without waiting on the Graph API.
+    try { c.executionCtx.waitUntil(instantAck(c.env, ack.tenant, ack.jobs)); }
+    catch { await instantAck(c.env, ack.tenant, ack.jobs); }
   }
 
   return c.text('EVENT_RECEIVED', 200);

@@ -12,7 +12,13 @@ export async function getOrCreateConversation(
   )
     .bind(tenantId, contactWaId)
     .first<Conversation>();
-  if (existing) return existing;
+  if (existing) {
+    if (contactName && contactName !== existing.contact_name) {
+      await env.DB.prepare('UPDATE conversations SET contact_name = ? WHERE id = ?').bind(contactName, existing.id).run();
+      existing.contact_name = contactName;
+    }
+    return existing;
+  }
 
   const conversation: Conversation = {
     id: newId('cnv'),
@@ -53,9 +59,17 @@ export async function setConversationStatus(
   conversationId: string,
   status: Conversation['status'],
 ): Promise<void> {
-  await env.DB.prepare('UPDATE conversations SET status = ? WHERE id = ?')
-    .bind(status, conversationId)
+  await env.DB.prepare(`UPDATE conversations SET status = ?, owner_version = owner_version + 1,
+    handover_at = CASE WHEN ? = 'human' THEN COALESCE(handover_at, ?) ELSE NULL END,
+    resolved_at = CASE WHEN ? = 'closed' THEN ? ELSE NULL END WHERE id = ?`)
+    .bind(status, status, nowSeconds(), status, nowSeconds(), conversationId)
     .run();
+}
+
+export async function reloadConversation(env: Env, id: string): Promise<Conversation> {
+  const row = await env.DB.prepare('SELECT * FROM conversations WHERE id = ?').bind(id).first<Conversation>();
+  if (!row) throw new Error('Conversation no longer exists');
+  return row;
 }
 
 export interface StoredMessage {
@@ -64,6 +78,10 @@ export interface StoredMessage {
   waMessageId?: string | null;
   inputTokens?: number;
   outputTokens?: number;
+  occurredAt?: number;
+  mediaType?: string;
+  deliveryStatus?: string;
+  operationKey?: string;
 }
 
 export async function appendMessage(
@@ -71,15 +89,17 @@ export async function appendMessage(
   conversation: Conversation,
   message: StoredMessage,
 ): Promise<void> {
-  const at = nowSeconds();
+  const at = message.occurredAt && message.occurredAt > 0
+    ? Math.min(nowSeconds(), Math.floor(message.occurredAt)) : nowSeconds();
   const statements = [
     // OR IGNORE against the unique index on wa_message_id, so a retried queue
     // job re-storing the same inbound message is a no-op rather than a
     // duplicate turn in the transcript.
     env.DB.prepare(
       `INSERT OR IGNORE INTO messages
-         (id, conversation_id, tenant_id, role, content, wa_message_id, input_tokens, output_tokens, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, conversation_id, tenant_id, role, content, wa_message_id, input_tokens, output_tokens, created_at,
+          media_type, delivery_status, operation_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       newId('msg'),
       conversation.id,
@@ -90,18 +110,22 @@ export async function appendMessage(
       message.inputTokens ?? 0,
       message.outputTokens ?? 0,
       at,
+      message.mediaType ?? null,
+      message.deliveryStatus ?? null,
+      message.operationKey ?? null,
     ),
   ];
 
   if (message.role === 'user') {
     statements.push(
       env.DB.prepare(
-        'UPDATE conversations SET last_message_at = ?, last_inbound_at = ? WHERE id = ?',
+        `UPDATE conversations SET last_message_at = MAX(COALESCE(last_message_at, 0), ?),
+         last_inbound_at = MAX(COALESCE(last_inbound_at, 0), ?) WHERE id = ? AND changes() > 0`,
       ).bind(at, at, conversation.id),
     );
   } else {
     statements.push(
-      env.DB.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').bind(
+      env.DB.prepare('UPDATE conversations SET last_message_at = MAX(COALESCE(last_message_at, 0), ?) WHERE id = ? AND changes() > 0').bind(
         at,
         conversation.id,
       ),
@@ -125,9 +149,11 @@ export async function getRecentHistory(
   const result = await env.DB.prepare(
     `SELECT role, content FROM messages
      WHERE conversation_id = ? AND role IN ('user', 'assistant', 'agent')
+       AND (role = 'user' OR delivery_status IS NULL OR delivery_status IN ('accepted','sent','delivered','read'))
+       AND created_at >= COALESCE((SELECT resolved_at FROM conversations WHERE id = ? AND resolution = 'reset'), 0)
      ORDER BY created_at DESC, rowid DESC LIMIT ?`,
   )
-    .bind(conversationId, limit)
+    .bind(conversationId, conversationId, limit)
     .all<HistoryTurn>();
   return result.results.reverse();
 }

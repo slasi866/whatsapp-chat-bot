@@ -1,5 +1,8 @@
 import { h } from '../core/dom.js';
 import { icon } from '../components/icon.js';
+import { BRAND, brandMark } from '../components/brand.js';
+import { prefersReducedMotion } from '../core/motion.js';
+import { onTeardown } from '../core/router.js';
 import {
   button,
   card,
@@ -14,7 +17,7 @@ const POINTS = [
   {
     iconName: 'bot',
     title: 'Jawab otomatis dari knowledge base',
-    body: 'Bot hanya menjawab dari dokumen company, bukan mengarang harga.',
+    body: 'Bot memakai referensi dokumen company. Uji akurasi sebelum menerima customer.',
   },
   {
     iconName: 'user',
@@ -27,6 +30,55 @@ const POINTS = [
     body: 'Data dan knowledge base tiap client tidak pernah tercampur.',
   },
 ];
+
+/** Illustrative exchange replayed behind the form. Not real data. */
+const DEMO = [
+  { from: 'in', text: 'Halo, harga paket katering 100 pax berapa ya?' },
+  { from: 'out', text: 'Halo! Paket 100 pax mulai Rp 3.500.000 sudah termasuk 5 menu utama.' },
+  { from: 'in', text: 'Bisa kirim proposalnya?' },
+  { from: 'out', text: 'Siap. Saya sambungkan ke tim sales kami sekarang ya.' },
+];
+
+/** Types the demo thread in a loop, so the panel has something alive on it. */
+function demoThread() {
+  const body = h('div', { class: 'login-demo-body' });
+  const node = h(
+    'div',
+    { class: 'login-demo', 'aria-hidden': 'true' },
+    h(
+      'div',
+      { class: 'login-demo-head' },
+      h('span', { class: 'avatar avatar--sm', style: { background: 'var(--g-brand-soft)' }, text: 'TS' }),
+      h(
+        'span',
+        { class: 'col', style: { gap: '0' } },
+        h('span', { class: 'strong t-sm', text: 'Toko Sinar Jaya' }),
+        h('span', { class: 't-xs', style: { opacity: '0.6' }, text: 'ilustrasi demo' }),
+      ),
+    ),
+    body,
+  );
+
+  if (prefersReducedMotion()) {
+    body.append(...DEMO.map((line) => h('div', { class: `login-bubble login-bubble--${line.from}`, text: line.text })));
+    return node;
+  }
+
+  let index = 0;
+  const tick = () => {
+    if (index >= DEMO.length) {
+      index = 0;
+      body.replaceChildren();
+    }
+    const line = DEMO[index++];
+    body.appendChild(h('div', { class: `login-bubble login-bubble--${line.from}`, text: line.text }));
+  };
+
+  tick();
+  const timer = setInterval(tick, 2200);
+  onTeardown(() => clearInterval(timer));
+  return node;
+}
 
 /**
  * Login screen. The API key is the only credential the backend understands,
@@ -69,12 +121,17 @@ export function renderLogin(onSubmit) {
         try {
           await onSubmit(key, remember.querySelector('input').checked);
         } catch (error) {
+          // 401 here means the key was typed wrong, which is a different
+          // sentence from a key that stopped working mid-session.
+          const message = error.status === 401
+            ? 'API key tidak dikenal. Periksa lagi, atau minta key baru ke admin platform.'
+            : error.message;
           errorSlot.replaceChildren(
             h(
               'div',
               { class: 'notice notice--danger', role: 'alert' },
               icon('alert'),
-              h('div', { text: error.message }),
+              h('div', { text: message }),
             ),
           );
           keyInput.focus();
@@ -99,10 +156,15 @@ export function renderLogin(onSubmit) {
     'section',
     { class: 'login-pitch' },
     h(
-      'div',
-      { class: 'row' },
-      h('span', { class: 'logo-mark', text: 'P' }),
-      h('span', { class: 'strong', text: 'Pesat.ai' }),
+      'a',
+      { class: 'row login-home', href: '/', style: { gap: '12px' } },
+      brandMark(),
+      h(
+        'span',
+        { class: 'col', style: { gap: '0' } },
+        h('span', { class: 'strong', style: { fontSize: '17px' }, text: BRAND.name }),
+        h('span', { class: 't-xs', style: { opacity: '0.62', letterSpacing: '0.14em' }, text: 'STUDIO' }),
+      ),
     ),
     h(
       'div',
@@ -113,6 +175,7 @@ export function renderLogin(onSubmit) {
         text: 'Satu console untuk mengelola bot, knowledge base, dan percakapan customer.',
       }),
     ),
+    demoThread(),
     h(
       'ul',
       { class: 'login-points' },
@@ -147,12 +210,27 @@ export function renderLogin(onSubmit) {
             h(
               'div',
               { class: 'col', style: { gap: '4px', marginBottom: '20px' } },
-              h('h1', { text: 'Masuk ke console' }),
+              h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, brandMark()),
+              h('h1', { text: `Masuk ke ${BRAND.console}` }),
               h('p', { class: 'muted', text: 'Tempel API key yang Anda terima.' }),
             ),
             form,
           ),
         ),
+        // Someone who lands here without an account -- or who only wanted the
+        // setup guide -- otherwise has no way out of the login screen.
+        h(
+          'div',
+          { class: 'login-links' },
+          h('a', { href: '/' }, icon('back', 14), h('span', { text: 'Kembali ke beranda' })),
+          h('span', { class: 'faint', text: '·' }),
+          h('a', { href: '/panduan/' }, h('span', { text: 'Panduan sambungan WhatsApp' })),
+        ),
+        h('p', {
+          class: 't-xs faint',
+          style: { textAlign: 'center', marginTop: '10px' },
+          text: `${BRAND.full} · ${BRAND.tagline}`,
+        }),
       ),
     ),
   );

@@ -191,6 +191,132 @@
   animation-delay: calc(min(var(--i, 0), 12) * 32ms);
 }
 
+/* Entrance used by cards and panels: lifts, unblurs, and settles. */
+@keyframes lift-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+  }
+}
+
+@keyframes zoom-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* Slow hue travel across a gradient, used on the brand wordmark and hero. */
+@keyframes gradient-pan {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+/* Breathing glow behind a live element. */
+@keyframes glow-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+/* Click feedback: a circle that grows out from the pointer and fades. */
+@keyframes ripple {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* Draws a stroked path, used by the sparkline on stat tiles. */
+@keyframes draw-line {
+  from {
+    stroke-dashoffset: var(--len, 300);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Bars growing from the baseline in a mini chart. */
+@keyframes grow-bar {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes pop-scale {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+/* --- Utility classes ---------------------------------------------------- */
+
+.anim-lift {
+  animation: lift-in var(--dur-4) var(--ease-out) both;
+}
+.anim-zoom {
+  animation: zoom-in var(--dur-3) var(--ease-spring) both;
+}
+
+/**
+ * Staggered entrance for cards and panels, a longer, softer version of
+ * .stagger. Index comes from --i, set by motion.js.
+ */
+.stagger-lift > * {
+  animation: lift-in var(--dur-4) var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 12) * 55ms);
+}
+
+/**
+ * Scroll reveal. Elements start hidden and are released by an
+ * IntersectionObserver setting data-shown, so long pages animate as they are
+ * read rather than all at once on load.
+ */
+.reveal-on-scroll {
+  opacity: 0;
+  transform: translateY(18px);
+  transition:
+    opacity var(--dur-4) var(--ease-out),
+    transform var(--dur-4) var(--ease-out);
+}
+.reveal-on-scroll[data-shown="true"] {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal-on-scroll {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

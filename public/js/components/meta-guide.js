@@ -2,69 +2,86 @@ import { h } from '../core/dom.js';
 import { infoDialog } from '../core/modal.js';
 import { notice } from './ui.js';
 
-/**
- * In-product walkthrough for getting a Meta access token.
- *
- * This lives in the console rather than only in the repo README because the
- * person who needs it is the client filling in the form, and they will never
- * open a README. Meta's dashboard wording shifts, so the steps describe what
- * to look for rather than exact button labels.
- */
-const STEPS = [
+const FAST_STEPS = [
   {
-    title: 'Buat App di Meta for Developers',
-    body: 'Buka developers.facebook.com, masuk dengan akun Facebook, lalu buat App baru. Pilih tipe Business. Beri nama apa saja, misalnya nama perusahaan Anda.',
+    title: '1. Klik tombol "Hubungkan WhatsApp via Facebook"',
+    body: 'Di menu Pengaturan > Sambungan WhatsApp, klik tombol resmi Facebook.',
   },
   {
-    title: 'Tambahkan produk WhatsApp',
-    body: 'Di halaman App, cari daftar produk lalu tambahkan WhatsApp. Setelah ditambahkan, menu WhatsApp akan muncul di sidebar kiri.',
+    title: '2. Login dan pilih akun bisnis Anda',
+    body: 'Jendela popup resmi Facebook akan terbuka. Masuk dengan akun Facebook Anda, lalu pilih atau buat profil bisnis.',
   },
   {
-    title: 'Buka WhatsApp lalu API Setup',
-    body: 'Di halaman ini Meta memberi nomor tes gratis. Anda akan melihat Phone number ID dan sebuah access token sementara. Salin keduanya, itu yang diminta form di console ini.',
+    title: '3. Masukkan nomor HP dan verifikasi kode SMS OTP',
+    body: 'Ketik nomor WhatsApp yang ingin dipakai, lalu masukkan 6 digit kode OTP yang dikirimkan Meta via SMS.',
   },
   {
-    title: 'Daftarkan nomor Anda sebagai penerima',
-    body: 'Masih di halaman yang sama, ada bagian untuk menambah nomor penerima. Masukkan nomor WhatsApp Anda sendiri lalu verifikasi dengan kode yang dikirim. Tanpa langkah ini nomor tes Meta tidak boleh mengirim pesan ke Anda, jadi bot akan terlihat tidak membalas.',
+    title: '4. Selesai dan bot langsung aktif',
+    body: 'Jendela tertutup sendiri dan status berubah menjadi hijau (WhatsApp Terhubung). Bot siap menjawab pelanggan!',
+  },
+];
+
+const MANUAL_STEPS = [
+  {
+    title: 'Ambil nomor tes Meta Developer',
+    body: 'Buka developers.facebook.com > App Anda > WhatsApp > API Setup. Salin Phone number ID dan token sementara.',
   },
   {
-    title: 'Salin App Secret',
-    body: 'Buka Settings lalu Basic di sidebar. Di sana ada App Secret, klik Show untuk melihatnya. Nilai ini dipakai memverifikasi bahwa pesan masuk benar dari Meta, dan dipasang oleh admin platform, bukan lewat form ini.',
+    title: 'Daftarkan nomor penerima',
+    body: 'Di halaman yang sama, daftarkan nomor HP Anda di bagian "To" agar nomor tes diizinkan mengirim pesan ke HP Anda.',
   },
   {
-    title: 'Pasang webhook',
-    body: 'Di WhatsApp lalu Configuration, isi Callback URL dan Verify token yang diberikan admin platform, klik Verify and Save, lalu subscribe ke field messages. Kalau langkah subscribe terlewat, webhook tersimpan tapi tidak ada pesan yang pernah terkirim ke sistem.',
+    title: 'Tempel di menu lipat Opsi Pengembang',
+    body: 'Di Pengaturan Sapa Studio, buka menu lipat "Opsi Pengembang" lalu tempel Phone Number ID dan Token.',
   },
 ];
 
 export function openMetaGuide() {
   return infoDialog({
-    title: 'Cara mendapatkan token WhatsApp dari Meta',
-    description: 'Enam langkah, sekitar 15 menit kalau akun Facebook Anda sudah ada.',
+    title: 'Panduan Sambungan WhatsApp',
+    description: 'Pilih cara termudah untuk menyambungkan nomor WhatsApp ke chatbot Anda.',
     wide: true,
     closeLabel: 'Tutup panduan',
     content: h(
       'div',
       { class: 'col', style: { gap: '16px' } },
+      notice(
+        'Cara Tercepat (1 Menit): Gunakan tombol "Hubungkan WhatsApp via Facebook". Klien tidak perlu membuat App atau menyalin token sama sekali.',
+        'success',
+      ),
       h(
-        'ol',
-        { class: 'guide-steps' },
-        STEPS.map((step) =>
-          h(
-            'li',
-            {},
-            h('div', { class: 'strong', text: step.title }),
-            h('div', { class: 'muted t-sm', text: step.body }),
+        'div',
+        { class: 'col', style: { gap: '8px' } },
+        h('span', { class: 'strong', text: 'Langkah Koneksi 1-Klik Resmi:' }),
+        h(
+          'ol',
+          { class: 'guide-steps' },
+          FAST_STEPS.map((step) =>
+            h(
+              'li',
+              {},
+              h('div', { class: 'strong', text: step.title }),
+              h('div', { class: 'muted t-sm', text: step.body }),
+            ),
           ),
         ),
       ),
-      notice(
-        'Access token dari API Setup kedaluwarsa dalam 24 jam, jadi cocok untuk uji coba tapi tidak untuk produksi. Untuk permanen, buat System User di Business Settings lalu terbitkan token tanpa masa berlaku.',
-        'warn',
-      ),
-      notice(
-        'Nomor yang didaftarkan ke WhatsApp Cloud API harus dilepas dari aplikasi WhatsApp biasa, dan setelah terdaftar tidak bisa dipakai chat pribadi lagi. Siapkan nomor khusus untuk bisnis.',
-        'danger',
+      h(
+        'details',
+        { style: { marginTop: '8px', borderTop: '1px solid var(--color-border)', paddingTop: '12px' } },
+        h('summary', { style: { cursor: 'pointer', fontWeight: '500', fontSize: '13px' } }, 'Opsi Manual (Untuk Developer / Staging)'),
+        h(
+          'ol',
+          { class: 'guide-steps', style: { marginTop: '10px' } },
+          MANUAL_STEPS.map((step) =>
+            h(
+              'li',
+              {},
+              h('div', { class: 'strong', text: step.title }),
+              h('div', { class: 'muted t-sm', text: step.body }),
+            ),
+          ),
+        ),
       ),
     ),
   });

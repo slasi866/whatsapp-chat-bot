@@ -1,0 +1,53 @@
+[
+  {
+    "test": "deployed-version-schema",
+    "passed": true,
+    "version": "bad38fd4-9840-4b11-a043-b45885c8b3b5",
+    "schema": 5
+  },
+  {
+    "test": "deployed-assets-match-workspace",
+    "passed": true
+  },
+  {
+    "test": "providers-route-live",
+    "passed": true
+  },
+  {
+    "test": "blank-persona-and-whatsapp-validation",
+    "passed": true
+  },
+  {
+    "test": "live-admin-login",
+    "passed": true
+  },
+  {
+    "test": "live-admin-pages-and-meta-guide",
+    "passed": true
+  },
+  {
+    "test": "live-indexing-ready-retrieval-dedup",
+    "passed": true
+  },
+  {
+    "test": "live-provider-both-tools",
+    "passed": true,
+    "tools": [
+      "escalate_to_human",
+      "capture_lead"
+    ],
+    "elapsed_ms": 8001
+  },
+  {
+    "test": "no-false-live-whatsapp-readiness",
+    "passed": true
+  },
+  {
+    "test": "live-no-browser-errors",
+    "passed": true
+  },
+  {
+    "test": "qa-tenant-cleanup",
+    "passed": true
+  }
+]

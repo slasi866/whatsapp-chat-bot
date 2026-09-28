@@ -5,7 +5,7 @@
  * Worker. A path-based router would need an SPA fallback on the asset config,
  * which would swallow /api and /webhook.
  *
- * Shapes: #/tenants, #/tenants/new, #/t/<tenantId>/<view>
+ * Shapes: #/overview, #/platform, #/tenants, #/tenants/new, #/t/<tenantId>/<view>
  */
 
 let handler = () => {};
@@ -21,6 +21,10 @@ export function parseRoute() {
   if (parts[0] === 'tenants') {
     return { name: parts[1] === 'new' ? 'tenant-new' : 'tenants', tenantId: null };
   }
+  if (parts[0] === 'beta-requests') return { name: 'beta-requests', tenantId: null };
+  if (parts[0] === 'overview') return { name: 'overview', tenantId: null };
+  if (parts[0] === 'platform') return { name: 'platform', tenantId: null };
+  if (parts[0] === 'audit') return { name: 'audit', tenantId: null };
   return null;
 }
 

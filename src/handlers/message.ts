@@ -1,271 +1,241 @@
 import type { Conversation, Env, InboundJob, Tenant } from '../types';
-import {
-  appendMessage,
-  getOrCreateConversation,
-  getRecentHistory,
-  setConversationStatus,
-} from '../lib/conversations';
-import {
-  type ChatMessage,
-  type ToolCall,
-  complete,
-  parseToolArguments,
-} from '../lib/llm';
+import { appendMessage, getOrCreateConversation, getRecentHistory, reloadConversation, setConversationStatus, type HistoryTurn } from '../lib/conversations';
+import { type ChatMessage, type ToolCall, complete, parseToolArguments } from '../lib/llm';
 import { buildSystemMessage } from '../lib/prompt';
 import { retrieve } from '../lib/rag';
-import { getTenantById, getTenantToken, resolveLlmConfig } from '../lib/tenants';
-import { checkMoneyClaims } from '../lib/guardrail';
-import { createWhatsAppClient } from '../lib/whatsapp';
+import { getTenantById, resolveLlmConfig } from '../lib/tenants';
+import { checkGrounding } from '../lib/guardrail';
 import { checkRateLimit } from '../lib/ratelimit';
 import { claimMessageQuota, recordTokens } from '../lib/usage';
 import { newId, nowSeconds } from '../lib/ids';
+import { queueReply, dispatchJobOutbox } from '../lib/outbox';
+import { errorText, recordEvent } from '../lib/operations';
+import { localMessage } from '../lib/locale';
+import { notifyPlatform } from '../lib/notify';
+import { handleAdvisor } from './advisor';
+import { handoverTiming } from '../lib/hours';
 
-const MAX_TOOL_ROUNDS = 3;
-const CONTACT_RATE_LIMIT = 15;
-const CONTACT_RATE_WINDOW = 60;
+/**
+ * In advisor mode customers describe their business, and "admin" or "CS" turn
+ * up in ordinary answers ("admin kewalahan balas chat"). Only an explicit
+ * request to talk to a person hands the chat over there.
+ */
+const EXPLICIT_HUMAN = /\b(bicara|ngobrol|chat|hubungi|sambungkan|minta|mau)\s+(dengan|ke|sama)?\s*(agent|agen|admin|manusia|cs|orang|tim)\b/i;
 
-const DEFAULT_FALLBACK =
-  'Maaf, saat ini kami belum bisa memproses pesan Anda. Tim kami akan segera menghubungi Anda.';
+/** Follow-up retrieval includes prior customer context without inventing a product name. */
+export function contextualQuery(text: string, history: HistoryTurn[]): string {
+  const followUp = /\b(itu|tadi|tersebut|yang ini|berapa|warnanya|harganya|stoknya|it|that|those|how much|which color)\b/i.test(text)
+    || text.trim().split(/\s+/).length <= 5;
+  if (!followUp) return text;
+  const prior = history.filter((turn) => turn.role === 'user' && turn.content !== text && !turn.content.startsWith('[')).slice(-3);
+  return [...prior.map((turn) => turn.content.slice(0, 350)), text].join('\n');
+}
 
-export async function handleInbound(env: Env, job: InboundJob): Promise<void> {
-  const tenant = await getTenantById(env, job.tenantId);
-  if (!tenant || tenant.status !== 'active') return;
+export async function handover(env: Env, tenant: Tenant, conversation: Conversation, jobId: string, reason: string,
+  customerReply = localMessage(tenant.language, 'handover'), executionKey = jobId): Promise<boolean> {
+  // Outside opening hours, "an agent will reply" is a promise with no time on
+  // it. Saying when turns a customer who leaves into one who waits.
+  const timing = handoverTiming(tenant.business_hours);
+  if (timing && !customerReply.includes(timing)) customerReply = `${customerReply}
 
-  // No credential means every attempt fails identically. Stopping here keeps
-  // the message out of the retry-then-dead-letter loop it used to enter, and
-  // says plainly what is missing.
-  if (!tenant.wa_token_enc) {
-    console.error(
-      `tenant=${tenant.id} (${tenant.slug}) has no WhatsApp access token; dropping inbound message`,
-    );
-    return;
-  }
+${timing}`;
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE conversations SET status = 'human', owner_version = owner_version + 1,
+      handover_at = ?, resolved_at = NULL WHERE id = ? AND owner_version = ? AND status = 'bot'`)
+      .bind(nowSeconds(), conversation.id, conversation.owner_version ?? 0),
+    env.DB.prepare(`INSERT OR IGNORE INTO handover_intents
+      (id, tenant_id, conversation_id, job_id, owner_version, reason, reply, created_at)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0`)
+      .bind(executionKey, tenant.id, conversation.id, jobId, (conversation.owner_version ?? 0) + 1, reason, customerReply, nowSeconds()),
+  ]);
+  const intent = await env.DB.prepare('SELECT owner_version FROM handover_intents WHERE id = ?').bind(executionKey).first<{ owner_version: number }>();
+  Object.assign(conversation, await reloadConversation(env, conversation.id));
+  if (!intent || intent.owner_version !== conversation.owner_version || conversation.status !== 'human') return false;
+  await finishHandover(env, tenant, conversation, jobId, reason, customerReply, executionKey);
+  return true;
+}
 
-  const allowed = await checkRateLimit(
-    env,
-    `contact:${tenant.id}:${job.from}`,
-    CONTACT_RATE_LIMIT,
-    CONTACT_RATE_WINDOW,
-  );
-  if (!allowed) {
-    console.warn(`rate limit hit tenant=${tenant.id} contact=${job.from}`);
-    return;
-  }
-
-  const conversation = await getOrCreateConversation(env, tenant.id, job.from, job.contactName);
-  const isFirstContact = conversation.last_inbound_at === null;
-  await appendMessage(env, conversation, {
-    role: 'user',
-    content: job.text,
-    waMessageId: job.waMessageId,
+async function finishHandover(env: Env, tenant: Tenant, conversation: Conversation, jobId: string, reason: string, customerReply: string, executionKey: string) {
+  await queueReply(env, tenant, conversation, `${executionKey}:reply`, customerReply, { jobId });
+  await recordEvent(env, tenant.id, 'handover', reason, conversation.id, jobId);
+  // Best effort, off the critical path: the handover already happened.
+  await notifyPlatform(env, 'handover', {
+    company: tenant.name, contact: conversation.contact_name ?? conversation.contact_wa_id, reason: reason.slice(0, 200),
   });
-
-  const token = await getTenantToken(env, tenant);
-  const whatsapp = createWhatsAppClient(env, job.phoneNumberId, token);
-  await whatsapp.markRead(job.waMessageId);
-
-  // A human agent owns this thread; the bot must stay quiet.
-  if (conversation.status === 'human') return;
-
-  // A destructive command anyone could type is not something to expose to
-  // customers, so it is limited to the tenant's own agent number.
-  if (job.text.trim().toLowerCase() === '/reset') {
-    if (tenant.escalation_number && job.from === tenant.escalation_number) {
-      await env.DB.prepare('DELETE FROM messages WHERE conversation_id = ?')
-        .bind(conversation.id)
-        .run();
-      await whatsapp.sendText(job.from, 'Percakapan direset. Ada yang bisa kami bantu?');
-      return;
+  if (tenant.escalation_number) {
+    if (tenant.escalation_template) {
+      await queueReply(env, tenant, conversation, `${jobId}:alert`, reason, { jobId, notification: true,
+        recipient: tenant.escalation_number, template: tenant.escalation_template,
+        templateParams: [tenant.name, conversation.contact_wa_id, reason.slice(0, 500)] });
+    } else {
+      const agent = await env.DB.prepare('SELECT last_inbound_at FROM conversations WHERE tenant_id = ? AND contact_wa_id = ?')
+        .bind(tenant.id, tenant.escalation_number).first<{ last_inbound_at: number | null }>();
+      if (agent?.last_inbound_at && nowSeconds() - agent.last_inbound_at < 86400) {
+        await queueReply(env, tenant, conversation, `${jobId}:alert`, `${tenant.name}\n${conversation.contact_wa_id}\n${reason}`, {
+          jobId, notification: true, recipient: tenant.escalation_number });
+      } else {
+        await recordEvent(env, tenant.id, 'notification_failed', 'Notifikasi WhatsApp belum dikirim: atur template eskalasi yang disetujui. Handover tersedia di inbox.', conversation.id, jobId);
+      }
     }
-    console.info(`ignoring /reset from non-agent number tenant=${tenant.id}`);
-  }
-
-  // The slot is claimed before any spend, so two messages arriving together at
-  // the limit cannot both slip through.
-  const quota = await claimMessageQuota(env, tenant);
-  if (!quota.allowed) {
-    console.warn(`quota exceeded tenant=${tenant.id} used=${quota.used}/${tenant.monthly_quota}`);
-    await whatsapp.sendText(job.from, tenant.fallback_message ?? DEFAULT_FALLBACK);
-    return;
-  }
-
-  // A greeting is a courtesy. Letting it throw here aborted the turn before the
-  // customer's actual question was ever answered, so its failure is logged and
-  // the reply carries on.
-  if (isFirstContact && tenant.greeting) {
-    try {
-      await whatsapp.sendText(job.from, tenant.greeting);
-      await appendMessage(env, conversation, { role: 'assistant', content: tenant.greeting });
-    } catch (error) {
-      console.error(`greeting failed tenant=${tenant.id} contact=${job.from}`, error);
-    }
-  }
-
-  try {
-    const reply = await generateReply(env, tenant, conversation, job.text, whatsapp);
-    if (reply) {
-      const waId = await whatsapp.sendText(job.from, reply);
-      await appendMessage(env, conversation, {
-        role: 'assistant',
-        content: reply,
-        waMessageId: waId,
-      });
-    }
-  } catch (error) {
-    console.error(`reply failed tenant=${tenant.id} conversation=${conversation.id}`, error);
-    await whatsapp.sendText(job.from, tenant.fallback_message ?? DEFAULT_FALLBACK);
-    // Rethrow so the queue retries; the customer already has an acknowledgement.
-    throw error;
   }
 }
 
-async function generateReply(
-  env: Env,
-  tenant: Tenant,
-  conversation: Conversation,
-  userText: string,
-  whatsapp: ReturnType<typeof createWhatsAppClient>,
-): Promise<string> {
-  const chunks = await retrieve(env, tenant.id, userText);
+export async function handleInbound(env: Env, job: InboundJob): Promise<'done' | 'failed'> {
+  const executionKey = job.replayId ?? job.waMessageId;
+  const tenant = await getTenantById(env, job.tenantId);
+  if (!tenant) return 'done';
+  let conversation = await getOrCreateConversation(env, tenant.id, job.from, job.contactName);
+  const firstContact = conversation.last_inbound_at === null;
+  await appendMessage(env, conversation, { role: 'user', content: job.text, waMessageId: job.waMessageId,
+    occurredAt: job.timestamp, mediaType: job.mediaType });
+  if (tenant.status !== 'active') return 'done';
+  if (!tenant.wa_token_enc || !tenant.wa_phone_number_id) {
+    await recordEvent(env, tenant.id, 'configuration', 'Pesan tersimpan; lengkapi nomor dan token WhatsApp.', conversation.id, job.waMessageId);
+    return 'failed';
+  }
+  // Deliver an already generated reply on replay, including a handover reply.
+  const savedReply = await env.DB.prepare('SELECT id FROM outbound_messages WHERE job_id = ? AND id LIKE ? AND notification = 0 LIMIT 1')
+    .bind(job.waMessageId, `${executionKey}:reply:%`).first();
+  conversation = await reloadConversation(env, conversation.id);
+  if (conversation.status === 'human') {
+    const intent = await env.DB.prepare('SELECT owner_version, reason, reply FROM handover_intents WHERE id = ? AND conversation_id = ?')
+      .bind(executionKey, conversation.id).first<{ owner_version: number; reason: string; reply: string }>();
+    if (intent && intent.owner_version === conversation.owner_version) {
+      await finishHandover(env, tenant, conversation, job.waMessageId, intent.reason, intent.reply, executionKey);
+      await dispatchJobOutbox(env, tenant, job.waMessageId);
+    }
+    return 'done';
+  }
+  if (savedReply) { await dispatchJobOutbox(env, tenant, job.waMessageId); return 'done'; }
+  if (conversation.status === 'closed') {
+    await setConversationStatus(env, conversation.id, 'bot');
+    conversation = await reloadConversation(env, conversation.id);
+  }
+  const lock = await env.DB.prepare(`UPDATE conversations SET processing_job_id = ?, processing_until = ?
+    WHERE id = ? AND (processing_until < ? OR processing_job_id = ?) RETURNING id`)
+    .bind(job.waMessageId, nowSeconds() + 300, conversation.id, nowSeconds(), job.waMessageId).first();
+  if (!lock) throw new Error('Percakapan sedang diproses; job akan dicoba kembali.');
+  let outcome: 'done' | 'failed' = 'done';
+  try {
+    const reply = async (text: string) => {
+      const current = await reloadConversation(env, conversation.id);
+      if (current.owner_version !== conversation.owner_version || current.status !== conversation.status) return;
+      await queueReply(env, tenant, conversation, `${executionKey}:reply`, text, { jobId: job.waMessageId });
+      await dispatchJobOutbox(env, tenant, job.waMessageId);
+    };
+    const msg = (key: Parameters<typeof localMessage>[1]) => localMessage(tenant.language, key);
+    if (job.text.trim().toLowerCase() === '/reset' && job.from === tenant.escalation_number) {
+      await env.DB.prepare("UPDATE conversations SET resolution = 'reset', resolved_at = ? WHERE id = ?")
+        .bind(nowSeconds(), conversation.id).run();
+      await recordEvent(env, tenant.id, 'agent_reset', 'Konteks bot direset oleh nomor agent; riwayat tetap tersedia.', conversation.id, job.waMessageId);
+      await reply(msg('greeting')); return 'done';
+    }
+    const advisor = tenant.bot_mode === 'advisor';
+    if (job.mediaType && advisor) {
+      await reply('Untuk sesi Advisor, jawab dengan teks atau pilih tombol ya 🙏'); return 'done';
+    }
+    if (job.mediaType) {
+      if (await handover(env, tenant, conversation, job.waMessageId, `Lampiran ${job.mediaType} memerlukan peninjauan agent.`, msg('media'), executionKey)) await reply(msg('media'));
+      return 'done';
+    }
+    const wantsHuman = advisor
+      ? !job.choiceId && EXPLICIT_HUMAN.test(job.text)
+      : /\b(agent|agen|admin|manusia|human|orangnya|petugas|ejen)\b/i.test(job.text);
+    if (wantsHuman) {
+      if (await handover(env, tenant, conversation, job.waMessageId, 'Customer meminta agent.', msg('handover'), executionKey)) await reply(msg('handover'));
+      return 'done';
+    }
+    const allowed = await checkRateLimit(env, `contact:${tenant.id}:${job.from}`, 15, 60);
+    if (!allowed) { await reply(msg('rate')); return 'done'; }
+    const quota = await claimMessageQuota(env, tenant, job.waMessageId);
+    if (!quota.allowed) {
+      if (await handover(env, tenant, conversation, job.waMessageId, 'Kuota balasan otomatis habis.', tenant.fallback_message || msg('quota'), executionKey)) await reply(tenant.fallback_message || msg('quota'));
+      return 'done';
+    }
+    if (advisor) return await handleAdvisor(env, tenant, conversation, job);
+    if (/^(halo|hai|hi|hello|helo|pagi|siang|sore|malam|sugeng[\s\w]*|ass?alamualaikum)[!.\s]*$/i.test(job.text.trim())) {
+      await reply(firstContact && tenant.greeting ? tenant.greeting : msg('greeting')); return 'done';
+    }
+    try {
+      const text = await generateReply(env, tenant, conversation, job);
+      if (text) await reply(firstContact && tenant.greeting ? `${tenant.greeting}\n\n${text}` : text);
+    } catch (error) {
+      outcome = 'failed';
+      await recordEvent(env, tenant.id, 'provider_failed', errorText(error), conversation.id, job.waMessageId);
+      if (await handover(env, tenant, conversation, job.waMessageId, 'Balasan otomatis gagal; perlu bantuan agent.', tenant.fallback_message || msg('fallback'), executionKey)) {
+        await reply(tenant.fallback_message || msg('fallback'));
+      }
+    }
+    return outcome;
+  } finally {
+    await env.DB.prepare('UPDATE conversations SET processing_job_id = NULL, processing_until = 0 WHERE id = ? AND processing_job_id = ?')
+      .bind(conversation.id, job.waMessageId).run();
+  }
+}
 
+async function generateReply(env: Env, tenant: Tenant, conversation: Conversation, job: InboundJob): Promise<string> {
   const history = await getRecentHistory(env, conversation.id);
+  const chunks = await retrieve(env, tenant.id, contextualQuery(job.text, history));
+  if (chunks.length === 0) {
+    const pending = await env.DB.prepare("SELECT id FROM documents WHERE tenant_id = ? AND status IN ('pending','indexing') LIMIT 1")
+      .bind(tenant.id).first();
+    return localMessage(tenant.language, pending ? 'indexing' : 'noReference');
+  }
   const messages: ChatMessage[] = [
     { role: 'system', content: buildSystemMessage(tenant, chunks) },
-    ...history.map(
-      (turn): ChatMessage => ({
-        // An agent's manual reply reads as the assistant to the model.
-        role: turn.role === 'user' ? 'user' : 'assistant',
-        content: turn.content,
-      }),
-    ),
+    ...history.map((turn): ChatMessage => ({ role: turn.role === 'user' ? 'user' : 'assistant', content: turn.content })),
   ];
-
-  // getRecentHistory already contains this turn's inbound message, but if the
-  // window trimmed it away the question would be lost.
-  if (messages[messages.length - 1]?.role !== 'user') {
-    messages.push({ role: 'user', content: userText });
-  }
-
+  if (messages.at(-1)?.role !== 'user' || messages.at(-1)?.content !== job.text) messages.push({ role: 'user', content: job.text });
   const config = await resolveLlmConfig(env, tenant);
-
-  let inputTokens = 0;
-  let outputTokens = 0;
   let text = '';
-
-  for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
+  for (let round = 0; round < 3; round++) {
+    const owner = await reloadConversation(env, conversation.id);
+    if (owner.owner_version !== conversation.owner_version || owner.status !== 'bot') return '';
     const result = await complete(config, messages, true);
-    inputTokens += result.inputTokens;
-    outputTokens += result.outputTokens;
-
-    if (result.text) text = result.text;
-
-    if (result.finishReason === 'content_filter') {
-      console.warn(`content filtered tenant=${tenant.id} conversation=${conversation.id}`);
-      text = text || (tenant.fallback_message ?? DEFAULT_FALLBACK);
-      break;
-    }
-
-    if (result.toolCalls.length === 0) break;
-
-    messages.push({
-      role: 'assistant',
-      content: result.text || null,
-      tool_calls: result.toolCalls,
-    });
-
+    await recordTokens(env, tenant.id, result.inputTokens, result.outputTokens, {
+      provider: config.provider, source: 'generation', billing: tenant.llm_key_enc ? 'byok' : 'platform' });
+    const after = await reloadConversation(env, conversation.id);
+    if (after.owner_version !== conversation.owner_version || after.status !== 'bot') return '';
+    if (result.finishReason === 'content_filter') throw new Error('Provider menahan jawaban.');
+    text = result.text;
+    if (!result.toolCalls.length) break;
+    messages.push({ role: 'assistant', content: result.text || null, tool_calls: result.toolCalls });
     for (const call of result.toolCalls) {
-      const output = await runTool(env, tenant, conversation, whatsapp, call);
-      messages.push({ role: 'tool', tool_call_id: call.id, content: output });
+      if (call.function.name === 'escalate_to_human') {
+        const args = parseToolArguments(call);
+        const changed = await handover(env, tenant, conversation, job.waMessageId, String(args.reason ?? 'Customer memerlukan bantuan agent.').slice(0, 500), localMessage(tenant.language, 'handover'), job.replayId ?? job.waMessageId);
+        return changed ? localMessage(tenant.language, 'handover') : '';
+      }
+      messages.push({ role: 'tool', tool_call_id: call.id, content: await captureLead(env, tenant, conversation, call) });
     }
   }
-
-  await recordTokens(env, tenant.id, inputTokens, outputTokens);
-
-  // Last gate before the customer sees it. A price the passages do not support
-  // is a commitment the business would have to honour or retract, so the reply
-  // is withheld and a person takes over instead.
-  const verdict = checkMoneyClaims(text, chunks);
+  if (!text) throw new Error('Provider tidak menghasilkan jawaban setelah pemanggilan tool.');
+  // Numbers the customer supplied are fair to repeat back, so the message
+  // being answered counts as a source alongside the passages.
+  const verdict = checkGrounding(text, chunks, job.text);
   if (!verdict.ok) {
-    console.error(
-      `blocked unsupported money claim tenant=${tenant.id} conversation=${conversation.id} ` +
-        `amounts=${verdict.unsupported.join(',')}`,
-    );
-    await setConversationStatus(env, conversation.id, 'human');
-    await notifyAgent(
-      env,
-      tenant,
-      conversation,
-      whatsapp,
-      'high',
-      `Bot hendak menyebut angka yang tidak ada di knowledge base (${verdict.unsupported.join(', ')}). Balasan ditahan, mohon dijawab manual.`,
-    );
-    return 'Untuk angka pastinya saya cek dulu ke tim kami ya, sebentar akan dibalas.';
+    const changed = await handover(env, tenant, conversation, job.waMessageId, `Jawaban memuat angka yang tidak didukung sumber: ${verdict.unsupported.join(', ')}`, localMessage(tenant.language, 'money'), job.replayId ?? job.waMessageId);
+    return changed ? localMessage(tenant.language, 'money') : '';
   }
-
-  return text || (tenant.fallback_message ?? DEFAULT_FALLBACK);
+  return text;
 }
 
-/** Sends the escalation alert to the tenant's agent number, if they set one. */
-async function notifyAgent(
-  env: Env,
-  tenant: Tenant,
-  conversation: Conversation,
-  whatsapp: ReturnType<typeof createWhatsAppClient>,
-  urgency: string,
-  reason: string,
-): Promise<void> {
-  if (!tenant.escalation_number) return;
-
-  const alert = [
-    `[${urgency.toUpperCase()}] Eskalasi WhatsApp - ${tenant.name}`,
-    `Kontak: ${conversation.contact_name ?? conversation.contact_wa_id} (${conversation.contact_wa_id})`,
-    `Alasan: ${reason}`,
-  ].join('\n');
-
-  // A failed agent alert must not fail the customer's reply.
-  await whatsapp.sendText(tenant.escalation_number, alert).catch((error) => {
-    console.error(`escalation alert failed tenant=${tenant.id}`, error);
-  });
-}
-
-async function runTool(
-  env: Env,
-  tenant: Tenant,
-  conversation: Conversation,
-  whatsapp: ReturnType<typeof createWhatsAppClient>,
-  call: ToolCall,
-): Promise<string> {
+export async function captureLead(env: Env, tenant: Tenant, conversation: Conversation, call: ToolCall): Promise<string> {
+  if (call.function.name !== 'capture_lead') return 'Unknown tool';
   const input = parseToolArguments(call);
-  const name = call.function.name;
-
-  if (name === 'escalate_to_human') {
-    const reason = String(input.reason ?? 'Customer requested a human agent');
-    const urgency = String(input.urgency ?? 'normal');
-    await setConversationStatus(env, conversation.id, 'human');
-    await notifyAgent(env, tenant, conversation, whatsapp, urgency, reason);
-    return 'Escalated. A human agent has been notified and now owns this conversation.';
-  }
-
-  if (name === 'capture_lead') {
-    const email = String(input.email ?? '').trim();
-    await env.DB.prepare(
-      `INSERT INTO leads (id, tenant_id, conversation_id, name, phone, email, interest, notes, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    )
-      .bind(
-        newId('led'),
-        tenant.id,
-        conversation.id,
-        String(input.name ?? ''),
-        conversation.contact_wa_id,
-        email || null,
-        String(input.interest ?? ''),
-        String(input.notes ?? ''),
-        nowSeconds(),
-      )
-      .run();
-    return 'Lead saved.';
-  }
-
-  return `Unknown tool: ${name}`;
+  const name = String(input.name ?? '').trim().slice(0, 120);
+  const interest = String(input.interest ?? '').trim().slice(0, 1000);
+  if (!name || !interest) return 'Lead not saved: ask for name and product interest first.';
+  const email = String(input.email ?? '').trim().slice(0, 200);
+  const notes = String(input.notes ?? '').trim().slice(0, 2000);
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO leads (id, tenant_id, conversation_id, phone, created_at, updated_at)
+      SELECT ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM leads WHERE tenant_id = ? AND conversation_id = ?)`)
+      .bind(newId('led'), tenant.id, conversation.id, conversation.contact_wa_id, nowSeconds(), nowSeconds(), tenant.id, conversation.id),
+    env.DB.prepare(`UPDATE leads SET name = ?, email = COALESCE(NULLIF(?, ''), email), interest = ?,
+      notes = COALESCE(NULLIF(?, ''), notes), updated_at = ?
+      WHERE id = (SELECT id FROM leads WHERE tenant_id = ? AND conversation_id = ? ORDER BY created_at, id LIMIT 1)`)
+      .bind(name, email, interest, notes, nowSeconds(), tenant.id, conversation.id),
+  ]);
+  return 'Lead saved or updated in this conversation.';
 }

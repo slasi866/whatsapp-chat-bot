@@ -1,4 +1,9 @@
-# Pesat.ai WhatsApp Chatbot Platform
+# Sapa AI - WhatsApp Chatbot Platform
+
+> Nama produk: **Sapa AI**, console-nya **Sapa Studio**. Nama infrastruktur
+> (Worker `pesat-wa-bot`, D1 `pesat-wa-bot`, Vectorize `pesat-kb`) dan vendor
+> model **PesatRouter** sengaja tidak ikut berganti: yang pertama akan
+> memutus deployment yang berjalan, yang kedua adalah nama pihak ketiga.
 
 Chatbot WhatsApp multi-tenant untuk company, jalan di Cloudflare Workers.
 Satu deployment melayani banyak client. Tiap client punya nomor WhatsApp,
@@ -116,6 +121,8 @@ npm run db:migrate         # untuk production
 
 ```bash
 npx wrangler secret put LLM_API_KEY           # key sk-pesat-... dari PesatRouter
+                                              # (bisa juga diisi belakangan dari
+                                              # Studio > Model & API key)
 npx wrangler secret put META_APP_SECRET       # Meta App Dashboard > Settings > Basic
 npx wrangler secret put META_VERIFY_TOKEN     # string bebas, dipakai lagi di langkah 6
 npx wrangler secret put ADMIN_API_KEY         # openssl rand -hex 32
@@ -150,7 +157,7 @@ Deployment yang sedang berjalan:
 
 ```
 landing page   https://pesat-wa-bot.pesat-wa-bot.workers.dev/
-console        https://pesat-wa-bot.pesat-wa-bot.workers.dev/app/
+Sapa Studio    https://pesat-wa-bot.pesat-wa-bot.workers.dev/app/
 ```
 
 ### 7. Hubungkan Meta webhook
@@ -375,6 +382,33 @@ percakapan. Berguna saat testing.
 ---
 
 ## Model
+
+### Kredensial platform dari console
+
+Provider, model default, dan API key platform bisa diatur dari Sapa Studio di
+**Platform > Model & API key** (`#/platform`, admin saja). Isinya menimpa
+`LLM_BASE_URL`, `DEFAULT_MODEL`, dan `LLM_API_KEY` dari deployment, jadi
+platform bisa dipindah ke akun DeepSeek, Claude, atau OpenAI sendiri tanpa
+membuka terminal. Key disimpan terenkripsi di tabel `platform_settings` dan
+tidak pernah bisa dibaca kembali lewat API.
+
+Urutan yang dipakai saat bot membalas:
+
+1. API key milik tenant, bila tenant itu membawa provider dan key sendiri.
+2. Kredensial platform yang disimpan dari console.
+3. Variabel dan secret deployment (`LLM_API_KEY` dan kawan-kawan).
+
+Dua catatan operasional:
+
+- Konfigurasi di-cache 60 detik, sama seperti baris tenant, jadi perubahan
+  berlaku paling lama satu menit. Tombol **Tes koneksi** memakai kredensial
+  yang baru disimpan.
+- Mengganti provider platform mengosongkan kolom `model` pada tenant yang
+  masih memakai provider platform, karena nama model milik satu vendor tidak
+  berlaku di vendor lain. Jumlah tenant yang terpengaruh dilaporkan di layar
+  setelah menyimpan.
+
+### Model per tenant
 
 Default `pesat-flash`, diset di `wrangler.toml`. Kolom `model` per tenant
 menimpa default itu, jadi paket mahal bisa diarahkan ke `pesat-pro` dan paket

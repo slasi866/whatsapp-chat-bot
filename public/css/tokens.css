@@ -2,50 +2,71 @@
  * Design tokens. Every value used anywhere else comes from here, so a rebrand
  * or a motion re-tune is a change to this file only.
  *
- * The full light palette is defined on bare :root. Dark mode redefines only
- * colour tokens, so no component needs a theme-specific rule.
+ * Themes: the light palette is defined on bare :root. Dark is applied twice --
+ * once for viewers whose system asks for it and who have not overridden the
+ * choice, and once for an explicit [data-theme="dark"] set by the switcher.
+ * Components therefore never need a theme-specific rule.
  */
 
 :root {
-  /* Neutrals: cool slate, near-white ground */
-  --c-bg: #f7f8fa;
-  --c-bg-2: #eef1f5;
-  --c-surface: #ffffff;
-  --c-surface-2: #f4f6f9;
-  --c-surface-3: #e9edf2;
-  --c-border: #e3e8ee;
-  --c-border-strong: #cbd4de;
-  --c-text: #0d1620;
-  --c-text-2: #55636f;
-  --c-text-3: #8695a3;
+  color-scheme: light;
 
-  /* Brand: emerald into teal */
-  --c-brand: #0d9276;
-  --c-brand-2: #0b8ba3;
-  --c-brand-hover: #0a7a62;
+  /* Neutrals: cool slate over a faintly blue ground */
+  --c-bg: #f4f6fb;
+  --c-bg-2: #eaeef6;
+  --c-surface: #ffffff;
+  --c-surface-2: #f5f7fb;
+  --c-surface-3: #e9edf6;
+  --c-border: #e4e9f2;
+  --c-border-strong: #ccd5e4;
+  --c-text: #0a1220;
+  --c-text-2: #515d70;
+  --c-text-3: #8492a6;
+
+  /* Brand: jade into azure, with an indigo tail for depth */
+  --c-brand: #00a578;
+  --c-brand-2: #0090b4;
+  --c-brand-3: #4f7cff;
+  --c-brand-hover: #008a64;
   --c-brand-ink: #ffffff;
-  --c-brand-soft: #dcf3ec;
-  --c-brand-ring: rgba(13, 146, 118, 0.28);
-  --g-brand: linear-gradient(135deg, #0d9276 0%, #0b8ba3 100%);
-  --g-brand-dim: linear-gradient(135deg, rgba(13, 146, 118, 0.12), rgba(11, 139, 163, 0.12));
+  --c-brand-soft: #d9f5ec;
+  --c-brand-ring: rgba(0, 165, 120, 0.26);
+  --g-brand: linear-gradient(135deg, #00c489 0%, #00a9bd 52%, #4f7cff 100%);
+  --g-brand-soft: linear-gradient(135deg, #00d68f 0%, #00b3c7 100%);
+  --g-brand-dim: linear-gradient(
+    135deg,
+    rgba(0, 196, 137, 0.13),
+    rgba(0, 169, 189, 0.11) 55%,
+    rgba(79, 124, 255, 0.11)
+  );
+  /* Ambient wash painted behind the shell, so the canvas is never flat grey. */
+  --g-canvas:
+    radial-gradient(900px 520px at 12% -8%, rgba(0, 214, 143, 0.11), transparent 62%),
+    radial-gradient(760px 480px at 92% 2%, rgba(79, 124, 255, 0.11), transparent 60%);
+
+  /* Accent used where a second hue carries meaning (charts, secondary chips) */
+  --c-accent: #7c5cff;
+  --c-accent-soft: #ece7ff;
 
   /* Status */
-  --c-success: #12784a;
-  --c-success-soft: #d9f2e3;
-  --c-warn: #8a5a00;
-  --c-warn-soft: #fbeed3;
-  --c-danger: #b3242c;
-  --c-danger-soft: #fbe4e6;
-  --c-info: #1f5f9e;
-  --c-info-soft: #e2edf9;
+  --c-success: #0f7a4a;
+  --c-success-soft: #d8f3e4;
+  --c-warn: #8a5600;
+  --c-warn-soft: #fbedd0;
+  --c-danger: #b52230;
+  --c-danger-soft: #fbe3e6;
+  --c-info: #1b5e9e;
+  --c-info-soft: #e1edfa;
 
   /* Chat */
-  --c-chat-bg: #eceff3;
+  --c-chat-bg: #eef1f7;
   --c-bubble-in: #ffffff;
-  --c-bubble-out: #d6f5e4;
+  --c-bubble-out: #d4f5e6;
 
-  --c-overlay: rgba(10, 18, 26, 0.42);
-  --c-glass: rgba(255, 255, 255, 0.72);
+  --c-overlay: rgba(8, 15, 28, 0.44);
+  --c-glass: rgba(255, 255, 255, 0.74);
+  --c-glass-2: rgba(255, 255, 255, 0.55);
+  --c-hairline: rgba(10, 18, 32, 0.06);
 
   /* Spacing */
   --s-1: 4px;
@@ -56,23 +77,28 @@
   --s-6: 24px;
   --s-7: 32px;
   --s-8: 44px;
+  --s-9: 64px;
 
-  /* Radii: larger than before, which is most of the modern feel */
-  --r-sm: 8px;
-  --r-md: 12px;
+  /* Radii */
+  --r-sm: 9px;
+  --r-md: 13px;
   --r-lg: 18px;
   --r-xl: 24px;
+  --r-2xl: 32px;
   --r-full: 999px;
 
   /* Elevation: layered rather than one flat drop */
-  --sh-1: 0 1px 2px rgba(13, 22, 32, 0.05);
+  --sh-1: 0 1px 2px rgba(10, 18, 32, 0.05);
   --sh-2:
-    0 1px 2px rgba(13, 22, 32, 0.05), 0 4px 12px rgba(13, 22, 32, 0.06),
-    0 12px 28px rgba(13, 22, 32, 0.04);
+    0 1px 2px rgba(10, 18, 32, 0.05), 0 4px 12px rgba(10, 18, 32, 0.06),
+    0 12px 28px rgba(10, 18, 32, 0.05);
   --sh-3:
-    0 2px 6px rgba(13, 22, 32, 0.08), 0 12px 32px rgba(13, 22, 32, 0.14),
-    0 32px 64px rgba(13, 22, 32, 0.12);
-  --sh-brand: 0 4px 14px rgba(13, 146, 118, 0.3);
+    0 2px 6px rgba(10, 18, 32, 0.08), 0 12px 32px rgba(10, 18, 32, 0.14),
+    0 32px 64px rgba(10, 18, 32, 0.12);
+  --sh-brand: 0 6px 18px rgba(0, 165, 120, 0.28);
+  --sh-glow: 0 0 0 1px rgba(0, 196, 137, 0.18), 0 10px 30px rgba(0, 169, 189, 0.16);
+  /* Inner top highlight that makes a surface read as lit rather than printed. */
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.7);
 
   /* Typography */
   --f-sans:
@@ -98,15 +124,17 @@
   --track-display: -0.055em;
 
   /* Layout */
-  --w-sidebar: 244px;
-  --h-topbar: 60px;
-  --w-conv-list: 312px;
+  --w-sidebar: 252px;
+  --w-sidebar-rail: 72px;
+  --h-topbar: 62px;
+  --w-conv-list: 318px;
 
   /* Motion */
   --dur-1: 120ms;
   --dur-2: 220ms;
   --dur-3: 380ms;
   --dur-4: 620ms;
+  --dur-5: 900ms;
   /* Decelerating: things entering the screen. */
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* Overshoot: things that should feel physical, like modals and toggles. */
@@ -118,50 +146,137 @@
   --z-topbar: 40;
   --z-overlay: 60;
   --z-modal: 70;
+  --z-palette: 75;
   --z-toast: 80;
 }
 
+/**
+ * Dark palette. CSS has no way to declare one block and apply it to two
+ * selectors, so the system-preference rule and the explicit-override rule
+ * carry the same list.
+ */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #0a0f14;
-    --c-bg-2: #070b0f;
-    --c-surface: #111920;
-    --c-surface-2: #17212a;
-    --c-surface-3: #1f2b35;
-    --c-border: #223039;
-    --c-border-strong: #354652;
-    --c-text: #e8eef3;
-    --c-text-2: #9aabb7;
-    --c-text-3: #6f8290;
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
 
-    --c-brand: #2dd4aa;
-    --c-brand-2: #38bdf8;
-    --c-brand-hover: #4fdfba;
-    --c-brand-ink: #04231c;
-    --c-brand-soft: #0e2f28;
-    --c-brand-ring: rgba(45, 212, 170, 0.32);
-    --g-brand: linear-gradient(135deg, #2dd4aa 0%, #38bdf8 100%);
-    --g-brand-dim: linear-gradient(135deg, rgba(45, 212, 170, 0.14), rgba(56, 189, 248, 0.14));
+    --c-bg: #070a11;
+    --c-bg-2: #04060a;
+    --c-surface: #0f141d;
+    --c-surface-2: #151c27;
+    --c-surface-3: #1d2635;
+    --c-border: #1e2836;
+    --c-border-strong: #324153;
+    --c-text: #e9eff7;
+    --c-text-2: #9bacc0;
+    --c-text-3: #6d7f95;
 
-    --c-success: #4ade80;
-    --c-success-soft: #0f2e1f;
+    --c-brand: #24e3a5;
+    --c-brand-2: #35d3f0;
+    --c-brand-3: #7b9cff;
+    --c-brand-hover: #4ff0bb;
+    --c-brand-ink: #032a20;
+    --c-brand-soft: #0c3229;
+    --c-brand-ring: rgba(36, 227, 165, 0.3);
+    --g-brand: linear-gradient(135deg, #24e3a5 0%, #35d3f0 52%, #7b9cff 100%);
+    --g-brand-soft: linear-gradient(135deg, #24e3a5 0%, #35d3f0 100%);
+    --g-brand-dim: linear-gradient(
+      135deg,
+      rgba(36, 227, 165, 0.16),
+      rgba(53, 211, 240, 0.12) 55%,
+      rgba(123, 156, 255, 0.14)
+    );
+    --g-canvas:
+      radial-gradient(900px 520px at 10% -10%, rgba(36, 227, 165, 0.12), transparent 62%),
+      radial-gradient(820px 520px at 94% 0%, rgba(123, 156, 255, 0.13), transparent 60%);
+
+    --c-accent: #a58bff;
+    --c-accent-soft: #221d3d;
+
+    --c-success: #3ddc87;
+    --c-success-soft: #0d2f1f;
     --c-warn: #fbbf24;
-    --c-warn-soft: #302510;
-    --c-danger: #fb7185;
-    --c-danger-soft: #33161b;
+    --c-warn-soft: #2f2510;
+    --c-danger: #ff7f8f;
+    --c-danger-soft: #331519;
     --c-info: #7dbcf5;
-    --c-info-soft: #112738;
+    --c-info-soft: #0f2637;
 
-    --c-chat-bg: #080d11;
-    --c-bubble-in: #17212a;
-    --c-bubble-out: #0f3d2f;
+    --c-chat-bg: #05080d;
+    --c-bubble-in: #151c27;
+    --c-bubble-out: #0d3a2d;
 
-    --c-overlay: rgba(0, 0, 0, 0.66);
-    --c-glass: rgba(17, 25, 32, 0.72);
+    --c-overlay: rgba(0, 0, 0, 0.68);
+    --c-glass: rgba(15, 20, 29, 0.74);
+    --c-glass-2: rgba(15, 20, 29, 0.5);
+    --c-hairline: rgba(255, 255, 255, 0.06);
 
-    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --sh-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 4px 12px rgba(0, 0, 0, 0.4);
-    --sh-3: 0 2px 8px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.55);
-    --sh-brand: 0 4px 16px rgba(45, 212, 170, 0.26);
+    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.44);
+    --sh-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.42);
+    --sh-3: 0 2px 8px rgba(0, 0, 0, 0.5), 0 18px 44px rgba(0, 0, 0, 0.58);
+    --sh-brand: 0 6px 20px rgba(36, 227, 165, 0.24);
+    --sh-glow: 0 0 0 1px rgba(36, 227, 165, 0.2), 0 12px 34px rgba(53, 211, 240, 0.14);
+    --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --c-bg: #070a11;
+  --c-bg-2: #04060a;
+  --c-surface: #0f141d;
+  --c-surface-2: #151c27;
+  --c-surface-3: #1d2635;
+  --c-border: #1e2836;
+  --c-border-strong: #324153;
+  --c-text: #e9eff7;
+  --c-text-2: #9bacc0;
+  --c-text-3: #6d7f95;
+
+  --c-brand: #24e3a5;
+  --c-brand-2: #35d3f0;
+  --c-brand-3: #7b9cff;
+  --c-brand-hover: #4ff0bb;
+  --c-brand-ink: #032a20;
+  --c-brand-soft: #0c3229;
+  --c-brand-ring: rgba(36, 227, 165, 0.3);
+  --g-brand: linear-gradient(135deg, #24e3a5 0%, #35d3f0 52%, #7b9cff 100%);
+  --g-brand-soft: linear-gradient(135deg, #24e3a5 0%, #35d3f0 100%);
+  --g-brand-dim: linear-gradient(
+    135deg,
+    rgba(36, 227, 165, 0.16),
+    rgba(53, 211, 240, 0.12) 55%,
+    rgba(123, 156, 255, 0.14)
+  );
+  --g-canvas:
+    radial-gradient(900px 520px at 10% -10%, rgba(36, 227, 165, 0.12), transparent 62%),
+    radial-gradient(820px 520px at 94% 0%, rgba(123, 156, 255, 0.13), transparent 60%);
+
+  --c-accent: #a58bff;
+  --c-accent-soft: #221d3d;
+
+  --c-success: #3ddc87;
+  --c-success-soft: #0d2f1f;
+  --c-warn: #fbbf24;
+  --c-warn-soft: #2f2510;
+  --c-danger: #ff7f8f;
+  --c-danger-soft: #331519;
+  --c-info: #7dbcf5;
+  --c-info-soft: #0f2637;
+
+  --c-chat-bg: #05080d;
+  --c-bubble-in: #151c27;
+  --c-bubble-out: #0d3a2d;
+
+  --c-overlay: rgba(0, 0, 0, 0.68);
+  --c-glass: rgba(15, 20, 29, 0.74);
+  --c-glass-2: rgba(15, 20, 29, 0.5);
+  --c-hairline: rgba(255, 255, 255, 0.06);
+
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.44);
+  --sh-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.42);
+  --sh-3: 0 2px 8px rgba(0, 0, 0, 0.5), 0 18px 44px rgba(0, 0, 0, 0.58);
+  --sh-brand: 0 6px 20px rgba(36, 227, 165, 0.24);
+  --sh-glow: 0 0 0 1px rgba(36, 227, 165, 0.2), 0 12px 34px rgba(53, 211, 240, 0.14);
+  --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }

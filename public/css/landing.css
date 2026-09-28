@@ -16,17 +16,31 @@
   --l-text: #f2f7f8;
   --l-text-2: rgba(242, 247, 248, 0.66);
   --l-text-3: rgba(242, 247, 248, 0.42);
-  --l-accent: #2dd4aa;
-  --l-accent-2: #38bdf8;
-  --l-grad: linear-gradient(135deg, #2dd4aa 0%, #38bdf8 100%);
+  --l-accent: #00d68f;
+  --l-accent-2: #35d3f0;
+  --l-accent-3: #7b9cff;
+  --l-grad: linear-gradient(135deg, #00d68f 0%, #00b3c7 52%, #4f7cff 100%);
 
   background: var(--l-bg);
   color: var(--l-text);
+  /* The hero decorations are deliberately wider than the viewport. `hidden`
+     on the body propagates to the viewport but still leaves the page
+     horizontally scrollable in Chrome; `clip` removes the scroll container
+     outright, so the ambient blobs and the marquee stop dragging the page
+     sideways. `hidden` stays first for engines without `clip`. */
   overflow-x: hidden;
+  overflow-x: clip;
+}
+
+/* The viewport scroll container is the root element, so clipping has to be
+   declared there too; scoped with :has so the console is left alone. */
+:root:has(body.landing) {
+  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .landing ::selection {
-  background: rgba(45, 212, 170, 0.28);
+  background: rgba(0, 214, 143, 0.28);
   color: #fff;
 }
 
@@ -45,22 +59,34 @@
   text-decoration: none;
 }
 .landing .logo-mark {
-  display: grid;
-  place-items: center;
   width: 30px;
   height: 30px;
   flex: 0 0 30px;
-  border-radius: var(--r-sm);
-  background: var(--l-grad);
-  color: #04231c;
-  font-weight: 750;
-  font-size: var(--t-md);
-  letter-spacing: -0.03em;
+  border-radius: 9px;
+  box-shadow: 0 6px 18px rgba(0, 214, 143, 0.28);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.landing .logo:hover .logo-mark {
+  transform: rotate(-6deg) scale(1.06);
 }
 .landing .logo-text {
-  font-weight: 620;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 660;
   font-size: 17px;
   letter-spacing: var(--track-tight);
+}
+/* The AI suffix is a chip rather than part of the wordmark, so the name stays
+   readable at small sizes and the lockup keeps its rhythm. */
+.landing .logo-ai {
+  padding: 1px 6px;
+  border-radius: var(--r-full);
+  background: var(--l-grad);
+  color: #042a22;
+  font-size: 10.5px;
+  font-weight: 760;
+  letter-spacing: 0.06em;
 }
 .landing .avatar {
   display: grid;
@@ -110,7 +136,7 @@
   height: 6px;
   border-radius: 50%;
   background: var(--l-accent);
-  box-shadow: 0 0 0 3px rgba(45, 212, 170, 0.18);
+  box-shadow: 0 0 0 3px rgba(0, 214, 143, 0.18);
 }
 
 .display {
@@ -169,11 +195,11 @@
 .lbtn--primary {
   background: var(--l-grad);
   color: #04231c;
-  box-shadow: 0 6px 24px rgba(45, 212, 170, 0.28);
+  box-shadow: 0 6px 24px rgba(0, 214, 143, 0.28);
 }
 .lbtn--primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 12px 34px rgba(45, 212, 170, 0.36);
+  box-shadow: 0 12px 34px rgba(0, 214, 143, 0.36);
   text-decoration: none;
 }
 .lbtn--primary::after {
@@ -327,7 +353,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--l-accent);
-  box-shadow: 0 0 18px 3px rgba(45, 212, 170, 0.6);
+  box-shadow: 0 0 18px 3px rgba(0, 214, 143, 0.6);
 }
 
 /* --- Phone mockup ------------------------------------------------------ */
@@ -489,7 +515,7 @@
   position: absolute;
   inset: auto 0 0 0;
   height: 120px;
-  background: linear-gradient(0deg, rgba(45, 212, 170, 0.09), transparent);
+  background: linear-gradient(0deg, rgba(0, 214, 143, 0.09), transparent);
   opacity: 0;
   transition: opacity var(--dur-3) var(--ease-out);
 }
@@ -602,9 +628,9 @@
   border-color: var(--l-border-strong);
 }
 .plan--featured {
-  border-color: rgba(45, 212, 170, 0.4);
-  background: linear-gradient(180deg, rgba(45, 212, 170, 0.07), var(--l-surface));
-  box-shadow: 0 20px 60px rgba(45, 212, 170, 0.09);
+  border-color: rgba(0, 214, 143, 0.4);
+  background: linear-gradient(180deg, rgba(0, 214, 143, 0.07), var(--l-surface));
+  box-shadow: 0 20px 60px rgba(0, 214, 143, 0.09);
 }
 .plan-tag {
   position: absolute;
@@ -711,9 +737,9 @@
   position: relative;
   padding: 76px var(--s-6);
   border-radius: var(--r-xl);
-  border: 1px solid rgba(45, 212, 170, 0.24);
+  border: 1px solid rgba(0, 214, 143, 0.24);
   background:
-    radial-gradient(120% 120% at 50% 0%, rgba(45, 212, 170, 0.14), transparent 62%),
+    radial-gradient(120% 120% at 50% 0%, rgba(0, 214, 143, 0.14), transparent 62%),
     var(--l-surface);
   text-align: center;
   overflow: hidden;
@@ -794,4 +820,359 @@
   .hero {
     padding: 56px 0 72px;
   }
+}
+/* Beta request form */
+.beta-form { display: grid; gap: 14px; max-width: 540px; margin: 24px auto 0; text-align: left; }
+.beta-form label { display: grid; gap: 6px; }
+.beta-form input, .beta-form select, .beta-form textarea { width: 100%; padding: 10px; border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text); background: var(--c-surface); font: inherit; }
+
+/* --- Beginner guide ------------------------------------------------------ */
+
+.guide-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: var(--s-7);
+  align-items: start;
+}
+
+/* The prerequisites and glossary follow the reader down the steps. */
+.guide-side {
+  position: sticky;
+  top: 96px;
+  padding: var(--s-6);
+  border: 1px solid var(--l-border);
+  border-radius: var(--r-xl);
+  background: var(--l-surface);
+}
+.guide-side h3 {
+  font-size: var(--t-md);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--l-text-3);
+  margin-bottom: var(--s-3);
+}
+.guide-side h3 + * {
+  margin-bottom: var(--s-6);
+}
+
+.guide-check {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  color: var(--l-text-2);
+  font-size: var(--t-md);
+  line-height: 1.55;
+}
+.guide-check li {
+  position: relative;
+  padding-left: 26px;
+}
+.guide-check li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--l-accent);
+}
+
+.guide-terms {
+  margin: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.guide-terms dt {
+  font-weight: 700;
+  color: var(--l-text);
+  font-size: var(--t-md);
+}
+.guide-terms dd {
+  margin: 2px 0 0;
+  color: var(--l-text-2);
+  font-size: var(--t-sm);
+  line-height: 1.55;
+}
+
+/* Numbered steps with the counter drawn as a brand chip. */
+.guide-list {
+  list-style: none;
+  counter-reset: guide;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+.guide-list > li {
+  counter-increment: guide;
+  position: relative;
+  padding: var(--s-5) var(--s-5) var(--s-5) 68px;
+  border: 1px solid var(--l-border);
+  border-radius: var(--r-lg);
+  background: var(--l-surface);
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+.guide-list > li:hover {
+  border-color: var(--l-border-strong);
+  transform: translateY(-2px);
+}
+.guide-list > li::before {
+  content: counter(guide);
+  position: absolute;
+  left: var(--s-5);
+  top: var(--s-5);
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r-sm);
+  background: var(--l-grad);
+  color: #042a22;
+  font-weight: 760;
+  font-size: var(--t-md);
+}
+.guide-list h3 {
+  font-size: var(--t-lg);
+  margin-bottom: var(--s-2);
+  letter-spacing: var(--track-tight);
+}
+.guide-list p,
+.guide-list li {
+  color: var(--l-text-2);
+  line-height: 1.65;
+}
+.guide-list p + p,
+.guide-list ul {
+  margin-top: var(--s-3);
+}
+.guide-list ul {
+  padding-left: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.guide-list code,
+.guide-trouble code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(0, 214, 143, 0.12);
+  color: var(--l-accent);
+  font-family: var(--f-mono);
+  font-size: 0.9em;
+}
+
+/* An aside that carries the reason a step matters, not just the instruction. */
+.guide-hint {
+  margin-top: var(--s-3);
+  padding-left: var(--s-3);
+  border-left: 2px solid var(--l-accent);
+  font-size: var(--t-sm);
+  color: var(--l-text-3);
+}
+
+.guide-trouble {
+  margin-top: var(--s-6);
+  padding: var(--s-5);
+  border: 1px solid var(--l-border-strong);
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.02);
+}
+.guide-trouble h3 {
+  font-size: var(--t-lg);
+  margin-bottom: var(--s-3);
+}
+.guide-trouble ol {
+  padding-left: var(--s-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  color: var(--l-text-2);
+  line-height: 1.6;
+}
+.guide-trouble .hero-cta,
+.guide-steps-wrap .hero-cta {
+  margin-top: var(--s-5);
+}
+
+@media (max-width: 900px) {
+  .guide-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-5);
+  }
+  .guide-side {
+    position: static;
+  }
+  .guide-list > li {
+    padding-left: var(--s-5);
+    padding-top: 60px;
+  }
+}
+
+/* --- Guide page ---------------------------------------------------------- */
+
+/* The guide is its own page, so its first section starts right under the
+   header instead of carrying a full section of top padding. */
+.section--first {
+  padding-top: var(--s-7);
+  border-top: 0;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--s-6);
+  padding: 6px 14px 6px 10px;
+  border: 1px solid var(--l-border);
+  border-radius: var(--r-full);
+  background: var(--l-surface);
+  color: var(--l-text-2);
+  font-size: var(--t-sm);
+  font-weight: 620;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+.back-link:hover {
+  transform: translateX(-3px);
+  border-color: var(--l-accent);
+  color: var(--l-text);
+  text-decoration: none;
+}
+
+/* Doorway to the guide, shown on the landing page in place of the walkthrough. */
+.guide-teaser {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: var(--s-7);
+  align-items: center;
+  padding: var(--s-8);
+  border: 1px solid var(--l-border);
+  border-radius: var(--r-2xl);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(0, 214, 143, 0.09), transparent 60%),
+    var(--l-surface);
+}
+.guide-teaser h2 {
+  margin: var(--s-3) 0 var(--s-2);
+  font-size: clamp(24px, 3vw, 34px);
+  line-height: 1.12;
+  letter-spacing: var(--track-display);
+  font-weight: 620;
+}
+.guide-teaser-points {
+  list-style: none;
+  padding: 0;
+  margin: var(--s-5) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  color: var(--l-text-2);
+}
+.guide-teaser-points li {
+  position: relative;
+  padding-left: 24px;
+  line-height: 1.55;
+}
+.guide-teaser-points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--l-grad);
+}
+
+/* Six numbered chips standing in for the six steps behind the link. */
+.guide-teaser-art {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s-3);
+}
+.guide-teaser-art .guide-chip {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--r-lg);
+  border: 1px solid var(--l-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--l-text-3);
+  font-weight: 750;
+  font-size: var(--t-lg);
+  animation: float-slow 7s var(--ease-in-out) infinite;
+}
+.guide-teaser-art .guide-chip:nth-child(2n) {
+  animation-delay: 0.6s;
+}
+.guide-teaser-art .guide-chip:nth-child(3n) {
+  animation-delay: 1.2s;
+}
+.guide-teaser-art .guide-chip:first-child {
+  background: var(--l-grad);
+  color: #042a22;
+  border-color: transparent;
+}
+
+@media (max-width: 900px) {
+  .guide-teaser {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--s-6);
+  }
+  .guide-teaser-art {
+    display: none;
+  }
+}
+
+/* Handover panel shown once a trial account is created. */
+.signup-done {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  align-items: flex-start;
+  padding: var(--s-6);
+  border: 1px solid var(--l-accent);
+  border-radius: var(--r-lg);
+  background: rgba(0, 214, 143, 0.06);
+  animation: pop-in var(--dur-4) var(--ease-spring) both;
+}
+.signup-done h3 {
+  font-size: var(--t-xl);
+  letter-spacing: var(--track-tight);
+}
+.signup-done p {
+  color: var(--l-text-2);
+  line-height: 1.6;
+}
+.signup-key {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-2);
+  width: 100%;
+  flex-wrap: wrap;
+}
+.signup-key code {
+  flex: 1;
+  min-width: 240px;
+  padding: var(--s-3);
+  border: 1px dashed var(--l-border-strong);
+  border-radius: var(--r-sm);
+  background: rgba(0, 0, 0, 0.35);
+  font-family: var(--f-mono);
+  font-size: var(--t-sm);
+  color: var(--l-accent);
+  word-break: break-all;
+}
+.signup-warn {
+  color: var(--l-text) !important;
+  font-weight: 620;
+  font-size: var(--t-sm);
 }

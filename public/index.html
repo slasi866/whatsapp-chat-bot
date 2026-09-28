@@ -4,11 +4,21 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="dark" />
-    <title>Pesat.ai · Chatbot WhatsApp untuk Company</title>
+    <title>Sapa AI · Chatbot WhatsApp untuk Company</title>
     <meta
       name="description"
       content="Chatbot WhatsApp yang menjawab dari dokumen perusahaan Anda, menyerahkan percakapan ke agent saat perlu, dan berjalan di Meta Cloud API resmi."
     />
+
+    <meta name="theme-color" content="#00b3c7" />
+    <meta property="og:title" content="Sapa AI · Chatbot WhatsApp untuk Company" />
+    <meta
+      property="og:description"
+      content="Chatbot WhatsApp yang menjawab dari dokumen perusahaan Anda, menyerahkan percakapan ke agent saat perlu, dan berjalan di Meta Cloud API resmi."
+    />
+    <meta property="og:image" content="/img/logo.svg" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/logo-mark.svg" />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -64,16 +74,17 @@
     <header class="site-head" id="site-head">
       <div class="wrap site-head-inner">
         <a class="logo" href="/">
-          <span class="logo-mark">P</span>
-          <span class="logo-text">Pesat.ai</span>
+          <img class="logo-mark" src="/img/logo-mark.svg" width="30" height="30" alt="" />
+          <span class="logo-text">Sapa<span class="logo-ai">AI</span></span>
         </a>
         <nav class="site-nav">
           <a href="#fitur">Fitur</a>
           <a href="#cara-kerja">Cara kerja</a>
+          <a href="/panduan/">Panduan</a>
           <a href="#harga">Harga</a>
           <a href="#faq">FAQ</a>
         </nav>
-        <a class="lbtn lbtn--ghost" href="/app/">Masuk console</a>
+        <a class="lbtn lbtn--ghost" href="/app/">Masuk Studio</a>
       </div>
     </header>
 
@@ -90,11 +101,11 @@
           </h1>
           <p class="section-lead">
             Pasang knowledge base perusahaan, bot menjawab pertanyaan customer dari isi dokumen itu
-            saja. Kalau pertanyaannya di luar jangkauan, percakapan diserahkan ke agent manusia,
-            bukan dijawab ngawur.
+            sebagai referensi. Kalau referensi tidak ditemukan, bot meminta detail atau menawarkan agent.
+            Tetap uji jawaban pada dokumen bisnis Anda sebelum menerima customer.
           </p>
           <div class="hero-cta">
-            <a class="lbtn lbtn--primary" href="/app/">Buka console</a>
+            <a class="lbtn lbtn--primary" href="/app/">Buka Studio</a>
             <a class="lbtn lbtn--ghost" href="#cara-kerja">Lihat cara kerjanya</a>
           </div>
           <p class="hero-note">
@@ -102,7 +113,7 @@
           </p>
         </div>
 
-        <!-- Looping demo conversation, driven by landing.js -->
+        <!-- Looping illustrative conversation, driven by landing.js -->
         <div class="phone" aria-hidden="true">
           <div class="phone-screen">
             <div class="phone-bar">
@@ -111,7 +122,7 @@
               </span>
               <span class="who">
                 <span class="name">Toko Sinar Jaya</span>
-                <span class="state" id="demo-state">online</span>
+                <span class="state" id="demo-state">ilustrasi demo</span>
               </span>
             </div>
             <div class="phone-body" id="demo-body"></div>
@@ -142,10 +153,10 @@
         <div class="feature-grid">
           <article class="feature reveal" style="--i: 0">
             <div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24"><use href="#i-book"/></svg></div>
-            <h3>Jawaban terkunci ke dokumen</h3>
+            <h3>Jawaban berbasis dokumen</h3>
             <p>
-              Harga, stok, jadwal kirim, dan kebijakan hanya diambil dari knowledge base. Bot
-              dilarang mengarang fakta yang jadi dasar keputusan customer.
+              Knowledge base menjadi referensi jawaban, dengan pemeriksaan klaim harga.
+              Uji akurasi jawaban dan perbarui dokumen sebelum digunakan customer.
             </p>
           </article>
 
@@ -154,7 +165,7 @@
             <h3>Ambil alih oleh agent</h3>
             <p>
               Saat customer minta orang atau ada masalah pembayaran, bot menyerahkan percakapan,
-              memberi tahu nomor agent, lalu diam sampai dilepaskan kembali.
+              lalu diam sampai dilepaskan kembali. Notifikasi WhatsApp memerlukan konfigurasi agent dan template yang sesuai.
             </p>
           </article>
 
@@ -171,8 +182,8 @@
             <div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24"><use href="#i-target"/></svg></div>
             <h3>Lead tercatat sendiri</h3>
             <p>
-              Begitu customer menyebut nama bersama kontak atau minat pada produk tertentu, datanya
-              masuk ke daftar lead tanpa agent perlu mencatat manual.
+              Model dapat mengusulkan pencatatan saat customer menyebut nama dan minat produk.
+              Lead masuk ke daftar untuk ditinjau dan dikualifikasi agent.
             </p>
           </article>
 
@@ -181,7 +192,7 @@
             <h3>Kuota dan token terukur</h3>
             <p>
               Pemakaian pesan dan token dicatat per hari dan per bulan, jadi biaya per balasan bisa
-              dihitung dari angka sungguhan, bukan perkiraan.
+              dihitung dari usage provider. Token embedding dapat berupa estimasi saat provider tidak melaporkannya.
             </p>
           </article>
 
@@ -189,7 +200,7 @@
             <div class="feature-icon"><svg width="20" height="20" viewBox="0 0 24 24"><use href="#i-zap"/></svg></div>
             <h3>Jendela 24 jam dijaga</h3>
             <p>
-              WhatsApp hanya mengizinkan balasan bebas dalam 24 jam sejak pesan customer. Console
+              WhatsApp hanya mengizinkan balasan bebas dalam 24 jam sejak pesan customer. Studio
               mengunci kolom balasan di luar jendela itu dan memberi tahu alasannya.
             </p>
           </article>
@@ -231,8 +242,37 @@
             <h3>Pantau dari inbox</h3>
             <p>
               Semua percakapan masuk ke satu inbox. Agent bisa membaca transkrip, ambil alih, dan
-              membalas langsung dari console.
+              membalas langsung dari Studio.
             </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- The full walkthrough lives on its own page; this is the doorway to it. -->
+    <section class="section" id="panduan">
+      <div class="wrap">
+        <div class="guide-teaser reveal">
+          <div>
+            <span class="eyebrow"><i class="dot"></i> Koneksi 1-Klik</span>
+            <h2>Koneksi WhatsApp resmi dalam 1 menit</h2>
+            <p class="section-lead">
+              Klien tidak perlu repot membuka Meta for Developers, membuat App, atau menyalin token rumit.
+              Cukup klik satu tombol untuk menghubungkan nomor bisnis Anda lewat popup Facebook resmi.
+            </p>
+            <ul class="guide-teaser-points">
+              <li>1-Klik via Facebook Login resmi Meta, selesai dalam 1 menit</li>
+              <li>Verifikasi nomor bisnis instan dengan kode SMS OTP resmi</li>
+              <li>Webhook dan enkripsi otomatis terpasang tanpa konfigurasi manual</li>
+            </ul>
+            <div class="hero-cta">
+              <a class="lbtn lbtn--primary" href="/panduan/">Lihat cara menghubungkannya</a>
+            </div>
+          </div>
+          <div class="guide-teaser-art" aria-hidden="true">
+            <span class="guide-chip">1</span>
+            <span class="guide-chip">2</span>
+            <span class="guide-chip">3</span>
           </div>
         </div>
       </div>
@@ -277,7 +317,7 @@
             <div class="plan-quota">1.000 pesan per bulan</div>
             <ul>
               <li><svg width="15" height="15" viewBox="0 0 24 24" class="icon"><use href="#i-check"/></svg> Satu nomor WhatsApp</li>
-              <li><svg width="15" height="15" viewBox="0 0 24 24" class="icon"><use href="#i-check"/></svg> Knowledge base tanpa batas dokumen</li>
+              <li><svg width="15" height="15" viewBox="0 0 24 24" class="icon"><use href="#i-check"/></svg> Knowledge base dengan status indexing</li>
               <li><svg width="15" height="15" viewBox="0 0 24 24" class="icon"><use href="#i-check"/></svg> Inbox dan ambil alih agent</li>
               <li><svg width="15" height="15" viewBox="0 0 24 24" class="icon"><use href="#i-check"/></svg> Laporan pemakaian harian</li>
             </ul>
@@ -341,9 +381,9 @@
               <svg width="18" height="18" viewBox="0 0 24 24" class="chev"><use href="#i-plus"/></svg>
             </summary>
             <p class="answer">
-              Bot mengaku tidak punya informasinya lalu menawarkan agent manusia. Ia tidak
-              diizinkan menebak harga, stok, atau kebijakan. Percakapannya pindah ke status agent
-              dan nomor agent Anda mendapat notifikasi.
+              Bot meminta klarifikasi atau menawarkan agent jika referensi tidak ditemukan.
+              Saat customer meminta agent atau pemeriksaan jawaban gagal, percakapan dialihkan ke inbox agent.
+              Notifikasi WhatsApp dikirim bila nomor dan template eskalasi sudah dikonfigurasi.
             </p>
           </details>
 
@@ -376,7 +416,7 @@
               <svg width="18" height="18" viewBox="0 0 24 24" class="chev"><use href="#i-plus"/></svg>
             </summary>
             <p class="answer">
-              Bisa, lewat inbox di console. Begitu agent menekan ambil alih, bot berhenti menjawab
+              Bisa, lewat inbox di Studio. Begitu agent menekan ambil alih, bot berhenti menjawab
               percakapan itu sampai dilepaskan kembali, jadi customer tidak menerima dua jawaban.
             </p>
           </details>
@@ -388,7 +428,7 @@
             </summary>
             <p class="answer">
               WhatsApp melarang balasan teks bebas di luar jendela 24 jam sejak pesan terakhir
-              customer. Console mengunci kolom balasan dan menjelaskan bahwa yang dibutuhkan adalah
+              customer. Studio mengunci kolom balasan dan menjelaskan bahwa yang dibutuhkan adalah
               template yang sudah disetujui Meta.
             </p>
           </details>
@@ -401,14 +441,28 @@
       <div class="wrap">
         <div class="cta-panel reveal">
           <span class="eyebrow"><i class="dot"></i> Siap dicoba</span>
-          <h2>Buat tenant pertama dalam beberapa menit</h2>
+          <h2>Coba gratis sekarang, tanpa menunggu</h2>
           <p class="section-lead">
-            Masuk ke console, buat company, tempel dokumennya, lalu uji apa yang akan dibaca bot
-            sebelum customer pertama datang.
+            Isi tiga kolom, akun percobaan Anda langsung jadi lengkap dengan API key: 100 pesan
+            selama 14 hari. Unggah dokumen dan uji jawaban bot hari ini juga; nomor WhatsApp
+            bisa disambungkan menyusul.
           </p>
           <div class="hero-cta">
-            <a class="lbtn lbtn--primary" href="/app/">Buka console</a>
+            <a class="lbtn lbtn--primary" href="/app/">Buka Studio</a>
           </div>
+          <form id="beta-signup" class="beta-form">
+            <label>Nama<input name="name" required maxlength="120" autocomplete="name" /></label>
+            <label>Company<input name="company" required maxlength="120" autocomplete="organization" /></label>
+            <label>Email atau WhatsApp<input name="contact" required maxlength="200" /></label>
+            <label>Paket yang diminati<select name="plan"><option value="">Belum tahu</option><option>starter</option><option>growth</option><option>scale</option></select></label>
+            <label>Kebutuhan<textarea name="message" maxlength="2000" rows="3"></textarea></label>
+            <button class="lbtn lbtn--primary" type="submit">Buat akun percobaan</button>
+            <p class="hero-note" style="margin-top: 0">
+              Tidak perlu kartu kredit. Sudah punya akun?
+              <a href="/app/">Masuk Studio</a>.
+            </p>
+            <p id="beta-result" role="status"></p>
+          </form>
         </div>
       </div>
     </section>
@@ -416,8 +470,8 @@
     <footer class="site-foot">
       <div class="wrap site-foot-inner">
         <span class="logo">
-          <span class="logo-mark">P</span>
-          <span class="logo-text">Pesat.ai</span>
+          <img class="logo-mark" src="/img/logo-mark.svg" width="30" height="30" alt="" />
+          <span class="logo-text">Sapa<span class="logo-ai">AI</span></span>
         </span>
         <span class="push">Chatbot WhatsApp untuk company</span>
       </div>

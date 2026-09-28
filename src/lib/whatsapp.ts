@@ -2,6 +2,10 @@ import type { Env } from '../types';
 
 const GRAPH_HOST = 'https://graph.facebook.com';
 
+export class WhatsAppSendError extends Error {
+  constructor(message: string, public ambiguous: boolean) { super(message); }
+}
+
 export interface WhatsAppClient {
   sendText(to: string, body: string): Promise<string | null>;
   sendTemplate(
@@ -11,6 +15,12 @@ export interface WhatsAppClient {
     params: string[],
   ): Promise<string | null>;
   markRead(waMessageId: string): Promise<void>;
+  /** Sends any message payload (interactive, image, ...) and returns its id. */
+  sendPayload(to: string, message: Record<string, unknown>): Promise<string | null>;
+  /** Reacts to a customer message; an empty emoji removes the reaction. */
+  react(to: string, waMessageId: string, emoji: string): Promise<void>;
+  /** Uploads bytes to WhatsApp media storage and returns the media id. */
+  uploadMedia(bytes: Uint8Array, mimeType: string): Promise<string>;
 }
 
 async function call(
@@ -19,14 +29,18 @@ async function call(
   token: string,
   payload: unknown,
 ): Promise<Response> {
-  return fetch(`${GRAPH_HOST}/${env.GRAPH_API_VERSION}/${phoneNumberId}/messages`, {
+  try { return await fetch(`${GRAPH_HOST}/${env.GRAPH_API_VERSION}/${phoneNumberId}/messages`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
     },
     body: JSON.stringify(payload),
-  });
+    signal: AbortSignal.timeout(30_000),
+  }); } catch {
+    // A timeout may occur after Meta accepted the message. Never auto-resend.
+    throw new WhatsAppSendError('Status kirim belum dapat dipastikan. Periksa receipt sebelum mencoba lagi.', true);
+  }
 }
 
 /**
@@ -66,7 +80,7 @@ export function createWhatsAppClient(
           text: { preview_url: false, body: chunk },
         });
         if (!response.ok) {
-          throw new Error(`WhatsApp send failed (${response.status}): ${await response.text()}`);
+          throw new WhatsAppSendError(`WhatsApp menolak pesan (${response.status}): ${await response.text()}`, false);
         }
         const json = (await response.json()) as { messages?: Array<{ id: string }> };
         lastId = json.messages?.[0]?.id ?? null;
@@ -88,10 +102,52 @@ export function createWhatsAppClient(
         },
       });
       if (!response.ok) {
-        throw new Error(`WhatsApp template failed (${response.status}): ${await response.text()}`);
+        throw new WhatsAppSendError(`WhatsApp menolak template (${response.status}): ${await response.text()}`, false);
       }
       const json = (await response.json()) as { messages?: Array<{ id: string }> };
       return json.messages?.[0]?.id ?? null;
+    },
+
+    async sendPayload(to, message) {
+      const response = await call(env, phoneNumberId, token, {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to,
+        ...message,
+      });
+      if (!response.ok) {
+        throw new WhatsAppSendError(`WhatsApp menolak pesan (${response.status}): ${await response.text()}`, false);
+      }
+      const json = (await response.json()) as { messages?: Array<{ id: string }> };
+      return json.messages?.[0]?.id ?? null;
+    },
+
+    async react(to, waMessageId, emoji) {
+      // Cosmetic, like read receipts: a failed reaction never blocks a reply.
+      await call(env, phoneNumberId, token, {
+        messaging_product: 'whatsapp',
+        recipient_type: 'individual',
+        to,
+        type: 'reaction',
+        reaction: { message_id: waMessageId, emoji },
+      }).catch(() => undefined);
+    },
+
+    async uploadMedia(bytes, mimeType) {
+      const form = new FormData();
+      form.append('messaging_product', 'whatsapp');
+      form.append('type', mimeType);
+      form.append('file', new Blob([bytes], { type: mimeType }), `image.${mimeType.split('/')[1] ?? 'bin'}`);
+      const response = await fetch(`${GRAPH_HOST}/${env.GRAPH_API_VERSION}/${phoneNumberId}/media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+        signal: AbortSignal.timeout(60_000),
+      });
+      if (!response.ok) throw new Error(`Upload media WhatsApp gagal (${response.status}): ${await response.text()}`);
+      const json = (await response.json()) as { id?: string };
+      if (!json.id) throw new Error('Upload media WhatsApp tidak mengembalikan id.');
+      return json.id;
     },
 
     async markRead(waMessageId) {

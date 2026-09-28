@@ -51,6 +51,39 @@ export function countUp(node, target, format = (n) => String(n), duration = 900)
   requestAnimationFrame(step);
 }
 
+/**
+ * Releases elements as they scroll into view. The class holds them hidden and
+ * the observer sets data-shown once; reduced-motion viewers are shown at once
+ * and no observer is created.
+ *
+ * @param {Iterable<Element>} nodes
+ */
+export function revealOnScroll(nodes) {
+  const items = [...nodes];
+  if (!items.length) return;
+
+  if (prefersReducedMotion() || !('IntersectionObserver' in window)) {
+    for (const node of items) node.dataset.shown = 'true';
+    return;
+  }
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.dataset.shown = 'true';
+        observer.unobserve(entry.target);
+      }
+    },
+    { rootMargin: '0px 0px -8% 0px', threshold: 0.05 },
+  );
+
+  for (const node of items) {
+    node.classList.add('reveal-on-scroll');
+    observer.observe(node);
+  }
+}
+
 /** Lets a width or transform animate from its CSS start value on first paint. */
 export function nextFrame(fn) {
   requestAnimationFrame(() => requestAnimationFrame(fn));

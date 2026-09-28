@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Panduan: Hubungkan WhatsApp dalam 1 Menit &middot; Sapa AI</title>
+    <meta
+      name="description"
+      content="Panduan langkah demi langkah untuk menghubungkan nomor WhatsApp bisnis via 1-Klik Facebook Login resmi Meta. Cepat, instan, tanpa developer console."
+    />
+    <meta name="theme-color" content="#00b3c7" />
+    <meta property="og:title" content="Panduan: Hubungkan WhatsApp dalam 1 Menit" />
+    <meta property="og:description" content="Koneksi resmi via Facebook Login popup, tanpa perlu bikin app developer." />
+    <meta property="og:image" content="/img/logo.svg" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/logo-mark.svg" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap"
+    />
+
+    <link rel="stylesheet" href="/css/tokens.css" />
+    <link rel="stylesheet" href="/css/motion.css" />
+    <link rel="stylesheet" href="/css/base.css" />
+    <link rel="stylesheet" href="/css/landing.css" />
+  </head>
+  <body class="landing">
+    <header class="site-head" id="site-head">
+      <div class="wrap site-head-inner">
+        <a class="logo" href="/">
+          <img class="logo-mark" src="/img/logo-mark.svg" width="30" height="30" alt="" />
+          <span class="logo-text">Sapa<span class="logo-ai">AI</span></span>
+        </a>
+        <nav class="site-nav">
+          <a href="/">Beranda</a>
+          <a href="/#fitur">Fitur</a>
+          <a href="/#harga">Harga</a>
+          <a href="/#faq">FAQ</a>
+        </nav>
+        <a class="lbtn lbtn--ghost" href="/app/">Masuk Studio</a>
+      </div>
+    </header>
+
+    <div class="wrap">
+      <a class="back-link" href="/">&larr; Kembali ke beranda</a>
+    </div>
+
+    <!-- Beginner guide: 1-click WhatsApp Embedded Signup -->
+    <section class="section section--first" id="panduan">
+      <div class="wrap">
+        <div class="section-head reveal">
+          <span class="eyebrow"><i class="dot"></i> Panduan Resmi 1-Klik</span>
+          <h2>Hubungkan nomor WhatsApp dalam 1 menit</h2>
+          <p class="section-lead">
+            Tidak perlu repot membuka Meta for Developers, tidak perlu membuat App, dan tidak perlu menyalin token teknis.
+            Semua proses dilakukan langsung lewat popup resmi <strong>Facebook Login (Meta Embedded Signup)</strong>.
+          </p>
+        </div>
+
+        <div class="guide-grid">
+          <aside class="guide-side reveal">
+            <h3>Yang Anda butuhkan</h3>
+            <ul class="guide-check">
+              <li>Akun Facebook biasa milik Anda atau bisnis Anda.</li>
+              <li>
+                Satu nomor HP yang akan dijadikan nomor WhatsApp resmi bot (bisa nomor baru atau nomor WhatsApp Business yang sudah ada).
+              </li>
+              <li>HP aktif untuk menerima kode SMS OTP 6 digit dari Meta.</li>
+            </ul>
+
+            <h3>Keunggulan cara ini</h3>
+            <dl class="guide-terms">
+              <dt>Resmi & Aman</dt>
+              <dd>Menggunakan API resmi Meta Cloud API tanpa risiko banned.</dd>
+              <dt>Tanpa Token Manual</dt>
+              <dd>Token dan webhook tersambung otomatis secara aman di belakang layar.</dd>
+              <dt>Selesai 1 Menit</dt>
+              <dd>Cukup login, verifikasi OTP, dan bot langsung siap membalas pelanggan.</dd>
+            </dl>
+          </aside>
+
+          <div class="guide-steps-wrap reveal">
+            <ol class="guide-list">
+              <li>
+                <h3>Buka Pengaturan di Sapa Studio</h3>
+                <p>
+                  Masuk ke <a href="/app/">Sapa Studio</a> dengan API key Anda, lalu buka menu 
+                  <strong>Pengaturan &rsaquo; Sambungan WhatsApp</strong>.
+                </p>
+              </li>
+
+              <li>
+                <h3>Klik tombol "Hubungkan WhatsApp via Facebook"</h3>
+                <p>
+                  Klik tombol biru <strong>Hubungkan WhatsApp via Facebook</strong>. Jendela popup resmi dari Meta/Facebook akan otomatis terbuka.
+                </p>
+                <p class="guide-hint">
+                  Pastikan browser Anda tidak memblokir popup. Jika popup tidak muncul, izinkan popup untuk domain ini.
+                </p>
+              </li>
+
+              <li>
+                <h3>Pilih Akun Bisnis & Masukkan Nomor HP</h3>
+                <p>
+                  Di dalam jendela Facebook:
+                </p>
+                <ul>
+                  <li>Pilih atau buat profil bisnis Meta Anda.</li>
+                  <li>Ketik nama tampilan bisnis yang ingin dilihat oleh pelanggan di WhatsApp.</li>
+                  <li>Masukkan nomor HP yang ingin Anda sambungkan ke chatbot.</li>
+                </ul>
+              </li>
+
+              <li>
+                <h3>Verifikasi Kode SMS OTP</h3>
+                <p>
+                  Meta akan mengirimkan 6 digit kode verifikasi via SMS ke nomor HP tersebut.
+                  Ketik kode tersebut di jendela popup, lalu klik <strong>Selesai</strong>.
+                </p>
+              </li>
+
+              <li>
+                <h3>Selesai! Status Berubah "WhatsApp Terhubung"</h3>
+                <p>
+                  Jendela popup akan tertutup sendiri. Status di Sapa Studio akan langsung berubah menjadi
+                  <strong>WhatsApp Terhubung</strong> (hijau). Sekarang bot Anda sudah resmi aktif dan siap menjawab chat pelanggan!
+                </p>
+              </li>
+            </ol>
+
+            <div class="guide-trouble">
+              <h3>Opsi Khusus Pengembang (Nomor Uji Coba Manual)</h3>
+              <p>
+                Bagi developer yang ingin menggunakan nomor sandbox Meta Developer secara manual:
+                di kartu Sambungan WhatsApp, buka menu lipat <em>"Opsi Pengembang: Input Token Meta Secara Manual"</em>.
+                Di sana Anda dapat memasukkan Phone Number ID dan Access Token uji coba seperti biasa.
+              </p>
+            </div>
+
+            <div class="hero-cta">
+              <a class="lbtn lbtn--primary" href="/app/">Buka Studio dan hubungkan nomor</a>
+              <a class="lbtn lbtn--ghost" href="/">Kembali ke Beranda</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="site-foot">
+      <div class="wrap site-foot-inner">
+        <a class="logo" href="/">
+          <img class="logo-mark" src="/img/logo-mark.svg" width="30" height="30" alt="" />
+          <span class="logo-text">Sapa<span class="logo-ai">AI</span></span>
+        </a>
+        <span class="push">Chatbot WhatsApp untuk company</span>
+      </div>
+    </footer>
+
+    <script type="module">
+      const head = document.getElementById('site-head');
+      const setStuck = () => { head.dataset.stuck = window.scrollY > 12 ? 'true' : 'false'; };
+      setStuck();
+      window.addEventListener('scroll', setStuck, { passive: true });
+
+      const targets = document.querySelectorAll('.reveal');
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) {
+        for (const node of targets) node.classList.add('is-visible');
+      } else {
+        const observer = new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            if (!entry.isIntersecting) continue;
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+        for (const node of targets) observer.observe(node);
+      }
+    </script>
+  </body>
+</html>

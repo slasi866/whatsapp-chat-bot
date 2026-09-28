@@ -1,0 +1,250 @@
+[
+  {
+    "name": "create",
+    "status": 201,
+    "id": "tnt_mu3osd2a246bda514577"
+  },
+  {
+    "name": "providers-route",
+    "result": [
+      404,
+      {
+        "error": "Not found"
+      }
+    ]
+  },
+  {
+    "name": "blank-persona",
+    "status": 500,
+    "error": "Internal error",
+    "plan": null,
+    "quota": null,
+    "phone": null,
+    "agent": null
+  },
+  {
+    "name": "blank-name",
+    "status": 500,
+    "error": "Internal error",
+    "plan": null,
+    "quota": null,
+    "phone": null,
+    "agent": null
+  },
+  {
+    "name": "invalid-phone",
+    "status": 200,
+    "error": null,
+    "plan": "starter",
+    "quota": 1000,
+    "phone": "invalid",
+    "agent": null
+  },
+  {
+    "name": "invalid-agent",
+    "status": 200,
+    "error": null,
+    "plan": "starter",
+    "quota": 1000,
+    "phone": "invalid",
+    "agent": ""
+  },
+  {
+    "name": "plan-scale",
+    "status": 200,
+    "error": null,
+    "plan": "scale",
+    "quota": 1000,
+    "phone": "invalid",
+    "agent": ""
+  },
+  {
+    "name": "document-create",
+    "status": 201,
+    "result": {
+      "documentId": "doc_mu3osf166adf8b8fd440",
+      "chunkCount": 1,
+      "deduplicated": false,
+      "searchable_after_seconds": 45
+    }
+  },
+  {
+    "name": "document-duplicate",
+    "result": [
+      200,
+      {
+        "documentId": "doc_mu3osf166adf8b8fd440",
+        "chunkCount": 1,
+        "deduplicated": true,
+        "searchable_after_seconds": 0
+      }
+    ]
+  },
+  {
+    "name": "document-empty",
+    "result": [
+      400,
+      {
+        "error": "title and content are required"
+      }
+    ]
+  },
+  {
+    "name": "tenant-login",
+    "title": "Inbox · QA Extra",
+    "admin_links": 0
+  },
+  {
+    "name": "document-open",
+    "text": "QA Alpha Beta\n\n1 chunk · ditambahkan 16 Sep 2026, 12.55\n\nProduk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.\nTutup"
+  },
+  {
+    "name": "tenant-settings",
+    "admin_controls": 0
+  },
+  {
+    "name": "tenant-save",
+    "notices": [
+      "Pengaturan disimpan."
+    ]
+  },
+  {
+    "name": "platform-diagnostic",
+    "status": 200,
+    "result": {
+      "model": "pesat-flash",
+      "reachable": true,
+      "tool_calling": true,
+      "tools_called": [
+        "escalate_to_human"
+      ],
+      "finish_reason": "tool_calls",
+      "reply_preview": "",
+      "input_tokens": 3220,
+      "output_tokens": 34,
+      "elapsed_ms": 3274
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "Berapa harga Produk Alpha?",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.7178376
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "halo",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.40889803
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "saya mau beli",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.534533
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "bisa lebih murah?",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.5213527
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "berapa harganya?",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.6056153
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "retrieval-after-index",
+    "query": "produk apa saja?",
+    "status": 200,
+    "result": {
+      "chunks": [
+        {
+          "text": "Produk Alpha harga Rp 100.000. Produk Beta harga Rp 200.000. Pengiriman ke Jakarta 2 hari. Toko buka Senin sampai Jumat pukul 09.00 sampai 17.00 WIB.",
+          "title": "QA Alpha Beta",
+          "score": 0.48744482
+        }
+      ],
+      "indexing": false
+    }
+  },
+  {
+    "name": "document-delete-ui",
+    "text": "Knowledge base\n\nSumber jawaban bot. Bot dilarang menjawab di luar isi dokumen ini.\n\nTambah dokumen\nJudul\nIsi dokumen\nTeks biasa. PDF dan DOCX harus diubah ke teks lebih dulu.\n0 karakter\nSimpan dan indeks\nTes retrieval\n\nLihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.\n\nCari\n0 dokumen terindeks\nKnowledge base masih kosong\n\nTanpa dokumen, bot tidak punya bahan menjawab dan akan selalu mengaku tidak tahu. Mulai dari daftar harga dan FAQ."
+  },
+  {
+    "name": "document-after-delete",
+    "result": [
+      200,
+      {
+        "documents": []
+      }
+    ]
+  },
+  {
+    "name": "rotate-functional",
+    "status": 200,
+    "old_key_status": 401,
+    "new_key_status": 200
+  },
+  {
+    "name": "revoked-session-login",
+    "visible": true
+  },
+  {
+    "name": "cleanup",
+    "result": [
+      200,
+      {
+        "deleted": true
+      }
+    ]
+  }
+]

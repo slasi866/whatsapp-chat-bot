@@ -1,0 +1,8 @@
+{
+  "environment": "deployed webhook, synthetic payload signed with local META_APP_SECRET",
+  "passed": false,
+  "http_status": 403,
+  "limitation": "Local signing secret was not accepted; production webhook and Queue flow remain unverified by this attempt.",
+  "qa_tenant_removed": true,
+  "real_whatsapp_sent": false
+}

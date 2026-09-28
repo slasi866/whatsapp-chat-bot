@@ -72,7 +72,7 @@ const MARQUEE_ITEMS = [
   ['i-target', 'Lead otomatis'],
   ['i-chart', 'Kuota terukur'],
   ['i-zap', 'Meta Cloud API resmi'],
-  ['i-bot', 'Tanpa jawaban ngawur'],
+  ['i-bot', 'Jawaban dengan referensi bisnis'],
 ];
 
 const track = document.getElementById('marquee-track');
@@ -115,6 +115,8 @@ const body = document.getElementById('demo-body');
 const state = document.getElementById('demo-state');
 
 if (body && state) {
+  body.setAttribute('aria-label', 'Ilustrasi percakapan; bukan data stok atau jawaban live');
+  const demoLabel = document.createElement('p'); demoLabel.className = 'caption'; demoLabel.textContent = 'Ilustrasi percakapan. Stok/harga contoh, bukan data live.'; body.parentElement.appendChild(demoLabel);
   const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
   const bubble = (entry) => {
@@ -169,4 +171,73 @@ if (body && state) {
   }
 
   play();
+}
+
+const signup = document.getElementById('beta-signup');
+signup?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const button = signup.querySelector('button'); const result = document.getElementById('beta-result');
+  if (button.disabled) return;
+  button.disabled = true; result.textContent = 'Menyiapkan akun percobaan...';
+  try {
+    const response = await fetch('/api/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.fromEntries(new FormData(signup))) });
+    const data = await response.json(); if (!response.ok) throw new Error(data.error ?? 'Pendaftaran gagal.');
+    showKey(data); signup.reset();
+  } catch (error) { result.textContent = error.message || 'Koneksi gagal. Coba kembali.'; }
+  finally { button.disabled = false; }
+});
+
+/**
+ * The API key is returned exactly once, so it is handed over as a panel with a
+ * copy button rather than a line of status text that a page reload would take
+ * away. The form is replaced, which also stops a second submission.
+ */
+function showKey(data) {
+  const result = document.getElementById('beta-result');
+  const form = document.getElementById('beta-signup');
+  if (!result || !form) return;
+
+  const panel = document.createElement('div');
+  panel.className = 'signup-done';
+
+  const title = document.createElement('h3');
+  title.textContent = 'Akun percobaan siap';
+
+  const lede = document.createElement('p');
+  lede.textContent = data.message ?? '';
+
+  const keyRow = document.createElement('div');
+  keyRow.className = 'signup-key';
+  const code = document.createElement('code');
+  code.textContent = data.api_key;
+  const copy = document.createElement('button');
+  copy.type = 'button';
+  copy.className = 'lbtn lbtn--ghost';
+  copy.textContent = 'Salin key';
+  copy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(data.api_key);
+      copy.textContent = 'Tersalin';
+      setTimeout(() => { copy.textContent = 'Salin key'; }, 1600);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    }
+  });
+  keyRow.append(code, copy);
+
+  const warn = document.createElement('p');
+  warn.className = 'signup-warn';
+  warn.textContent = 'Key ini hanya ditampilkan sekali. Simpan sekarang sebelum menutup halaman.';
+
+  const open = document.createElement('a');
+  open.className = 'lbtn lbtn--primary';
+  open.href = '/app/';
+  open.textContent = 'Buka Studio dan tempel key';
+
+  panel.append(title, lede, keyRow, warn, open);
+  form.replaceWith(panel);
+  result.textContent = '';
 }

@@ -7,9 +7,27 @@
     <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="Console untuk mengelola chatbot WhatsApp multi-tenant Pesat.ai."
+      content="Sapa Studio: console untuk mengelola chatbot WhatsApp multi-tenant Sapa AI."
     />
-    <title>Pesat.ai Console</title>
+    <meta name="theme-color" content="#00b3c7" />
+    <title>Sapa Studio</title>
+
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/img/logo-mark.svg" />
+
+    <!--
+      Theme replay. The stored choice is applied before the first paint so a
+      reload never flashes the light palette at a viewer who picked dark.
+      core/theme.js owns the same storage key once the module graph loads.
+    -->
+    <script>
+      try {
+        var mode = localStorage.getItem('sapa.theme');
+        if (mode === 'dark' || mode === 'light') document.documentElement.dataset.theme = mode;
+      } catch (error) {
+        /* Private browsing: fall back to the system preference. */
+      }
+    </script>
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -37,7 +55,7 @@
 
     <noscript>
       <div style="padding: 24px">
-        Console ini membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.
+        Sapa Studio membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.
       </div>
     </noscript>
 

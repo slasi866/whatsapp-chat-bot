@@ -10,3 +10,8 @@ ADMIN_API_KEY="..."
 # Base64 of 32 random bytes, encrypts per-tenant WhatsApp tokens at rest.
 # Generate: openssl rand -base64 32
 ENCRYPTION_KEY="..."
+# Pesat Advisor mode. All optional: without DeepSeek the advisor uses the
+# tenant's model, without OpenAI it skips images, without Tavily it skips search.
+DEEPSEEK_API_KEY="sk-..."
+OPENAI_API_KEY="sk-proj-..."
+TAVILY_API_KEY="tvly-..."

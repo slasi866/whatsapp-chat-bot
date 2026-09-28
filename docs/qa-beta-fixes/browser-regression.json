@@ -1,0 +1,100 @@
+[
+  {
+    "test": "admin-login",
+    "passed": true
+  },
+  {
+    "test": "tenant-list",
+    "passed": true
+  },
+  {
+    "test": "blank-persona-save",
+    "passed": true
+  },
+  {
+    "test": "plan-quota-default",
+    "passed": true
+  },
+  {
+    "test": "settings-draft",
+    "passed": true
+  },
+  {
+    "test": "two-tool-diagnostic",
+    "passed": true
+  },
+  {
+    "test": "takeover-composer",
+    "passed": true
+  },
+  {
+    "test": "history-205",
+    "passed": true
+  },
+  {
+    "test": "enter-idempotent",
+    "passed": true
+  },
+  {
+    "test": "thread-race-fixed",
+    "passed": true
+  },
+  {
+    "test": "pagination-refresh",
+    "passed": true
+  },
+  {
+    "test": "status-filter",
+    "passed": true
+  },
+  {
+    "test": "server-search",
+    "passed": true
+  },
+  {
+    "test": "mobile-composer",
+    "passed": true,
+    "sizes": {
+      "width": 390,
+      "viewport": 390,
+      "composerBottom": 812.953125,
+      "height": 844
+    }
+  },
+  {
+    "test": "lead-server-search",
+    "passed": true
+  },
+  {
+    "test": "knowledge-draft-ingest",
+    "passed": true
+  },
+  {
+    "test": "view-usage",
+    "passed": true
+  },
+  {
+    "test": "view-operations",
+    "passed": true
+  },
+  {
+    "test": "view-settings",
+    "passed": true
+  },
+  {
+    "test": "navigation-race-fixed",
+    "passed": true
+  },
+  {
+    "test": "self-serve-signup",
+    "passed": true
+  },
+  {
+    "test": "beta-admin-inbox",
+    "passed": true
+  },
+  {
+    "test": "no-browser-errors",
+    "passed": true
+  }
+]

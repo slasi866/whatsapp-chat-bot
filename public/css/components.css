@@ -1,9 +1,9 @@
 /* Reusable primitives. Views compose these and add no styling of their own. */
 
-/* --- Buttons ----------------------------------------------------------- */
+/* --- Buttons ------------------------------------------------------------ */
 
 .btn {
-  position: relative; /* anchors the loading spinner */
+  position: relative; /* anchors the loading spinner and the click ripple */
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -28,6 +28,7 @@
 }
 .btn:hover:not(:disabled) {
   background: var(--c-surface-2);
+  border-color: var(--c-text-3);
   transform: translateY(-1px);
   box-shadow: var(--sh-1);
 }
@@ -39,18 +40,32 @@
   cursor: not-allowed;
 }
 
+/* Ripple element injected on pointer down, removed when the animation ends. */
+.btn .ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.22;
+  transform: scale(0);
+  pointer-events: none;
+  animation: ripple var(--dur-4) var(--ease-out) forwards;
+}
+
 .btn--primary {
   background: var(--g-brand);
+  background-size: 180% 180%;
   border-color: transparent;
   color: var(--c-brand-ink);
   box-shadow: var(--sh-brand);
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--g-brand);
-  filter: brightness(1.07);
+  background-size: 180% 180%;
+  background-position: 100% 50%;
+  border-color: transparent;
   box-shadow:
     var(--sh-brand),
-    0 8px 22px rgba(13, 146, 118, 0.24);
+    0 10px 26px rgba(0, 169, 189, 0.24);
 }
 /* A light sweep on hover, which is what stops a flat gradient feeling dead. */
 .btn--primary::after {
@@ -60,7 +75,7 @@
   left: 0;
   width: 40%;
   height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
   transform: translateX(-120%);
 }
 .btn--primary:hover:not(:disabled)::after {
@@ -74,6 +89,7 @@
 }
 .btn--danger:hover:not(:disabled) {
   background: var(--c-danger-soft);
+  border-color: var(--c-danger);
 }
 
 .btn--ghost {
@@ -83,8 +99,20 @@
 }
 .btn--ghost:hover:not(:disabled) {
   background: var(--c-surface-2);
+  border-color: transparent;
   color: var(--c-text);
   box-shadow: none;
+}
+
+.btn--soft {
+  background: var(--g-brand-dim);
+  border-color: transparent;
+  color: var(--c-brand);
+}
+.btn--soft:hover:not(:disabled) {
+  background: var(--g-brand-dim);
+  border-color: var(--c-brand);
+  color: var(--c-brand);
 }
 
 .btn--sm {
@@ -121,7 +149,7 @@
   animation: spin 620ms linear infinite;
 }
 
-/* --- Form fields ------------------------------------------------------- */
+/* --- Form fields -------------------------------------------------------- */
 
 .field {
   display: flex;
@@ -243,11 +271,13 @@
 }
 .search .input {
   padding-left: 34px;
+  border-radius: var(--r-full);
 }
 
-/* --- Card -------------------------------------------------------------- */
+/* --- Card --------------------------------------------------------------- */
 
 .card {
+  position: relative;
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--r-lg);
@@ -256,6 +286,20 @@
     box-shadow var(--dur-2) var(--ease-out),
     transform var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out);
+}
+.card--hover:hover {
+  transform: translateY(-3px);
+  border-color: var(--c-border-strong);
+  box-shadow: var(--sh-2);
+}
+/* Panel with the brand wash behind it, used for the one card that leads a page. */
+.card--feature {
+  background:
+    var(--g-brand-dim),
+    var(--c-surface);
+  border-color: transparent;
+  box-shadow: var(--sh-2);
+  overflow: hidden;
 }
 .card-body {
   padding: var(--s-5);
@@ -278,25 +322,31 @@
   gap: var(--s-2);
 }
 
-/* --- Stat tile --------------------------------------------------------- */
+/* --- Stat tile ---------------------------------------------------------- */
 
 .stat {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
   background: var(--c-surface);
   border: 1px solid var(--c-border);
   border-radius: var(--r-lg);
   padding: var(--s-5);
   box-shadow: var(--sh-1);
   overflow: hidden;
+  isolation: isolate;
   transition:
     transform var(--dur-2) var(--ease-out),
-    box-shadow var(--dur-2) var(--ease-out);
+    box-shadow var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
 }
 .stat:hover {
-  transform: translateY(-2px);
+  transform: translateY(-3px);
+  border-color: var(--c-border-strong);
   box-shadow: var(--sh-2);
 }
-/* Brand hairline along the top edge, revealed on hover. */
+/* Brand hairline along the top edge, drawn on hover. */
 .stat::before {
   content: "";
   position: absolute;
@@ -310,19 +360,59 @@
 .stat:hover::before {
   transform: scaleX(1);
 }
+/* Corner glow that swells on hover, so a grid of tiles is not a grid of boxes. */
+.stat::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: -60px;
+  right: -60px;
+  width: 150px;
+  height: 150px;
+  border-radius: 50%;
+  background: var(--g-brand-soft);
+  opacity: 0.09;
+  filter: blur(18px);
+  transition:
+    opacity var(--dur-3) var(--ease-out),
+    transform var(--dur-3) var(--ease-out);
+}
+.stat:hover::after {
+  opacity: 0.2;
+  transform: scale(1.18);
+}
 
+.stat-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.stat-icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: var(--r-sm);
+  background: var(--g-brand-dim);
+  color: var(--c-brand);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.stat:hover .stat-icon {
+  transform: rotate(-6deg) scale(1.1);
+}
 .stat-label {
   font-size: var(--t-sm);
   color: var(--c-text-2);
   font-weight: 620;
 }
 .stat-value {
-  margin-top: var(--s-2);
+  margin-top: var(--s-1);
   font-size: var(--t-3xl);
-  font-weight: 650;
+  font-weight: 660;
   letter-spacing: var(--track-display);
   font-variant-numeric: tabular-nums;
-  line-height: 1;
+  line-height: 1.05;
   /* The figure is the point of the tile, so it carries the brand gradient. */
   background: var(--g-brand);
   -webkit-background-clip: text;
@@ -330,10 +420,58 @@
   color: transparent;
   width: fit-content;
 }
+.stat-value.is-text {
+  font-size: var(--t-xl);
+  letter-spacing: var(--track-tight);
+}
 .stat-sub {
-  margin-top: var(--s-2);
+  margin-top: var(--s-1);
   font-size: var(--t-sm);
   color: var(--c-text-3);
+}
+
+.stat-trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  padding: 2px var(--s-2);
+  border-radius: var(--r-full);
+  font-size: var(--t-xs);
+  font-weight: 720;
+  background: var(--c-surface-3);
+  color: var(--c-text-2);
+}
+.stat-trend--up {
+  background: var(--c-success-soft);
+  color: var(--c-success);
+}
+.stat-trend--down {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+
+/* Sparkline drawn by ui.js; the stroke is animated in on first paint. */
+.spark {
+  display: block;
+  width: 100%;
+  height: 34px;
+  margin-top: var(--s-3);
+  overflow: visible;
+}
+.spark path.line {
+  fill: none;
+  stroke: var(--c-brand);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: var(--len, 300);
+  animation: draw-line var(--dur-5) var(--ease-out) both;
+}
+.spark path.area {
+  fill: var(--c-brand);
+  opacity: 0.12;
+  animation: fade-in var(--dur-5) var(--ease-out) both;
 }
 
 .meter {
@@ -349,16 +487,162 @@
   width: 0;
   background: var(--g-brand);
   border-radius: var(--r-full);
-  transition: width var(--dur-4) var(--ease-out);
+  transition: width var(--dur-5) var(--ease-out);
 }
 .meter[data-state="warn"] > i {
-  background: var(--c-warn);
+  background: linear-gradient(90deg, var(--c-warn), #f0a93a);
 }
 .meter[data-state="over"] > i {
-  background: var(--c-danger);
+  background: linear-gradient(90deg, var(--c-danger), #ff8a94);
 }
 
-/* --- Table ------------------------------------------------------------- */
+/* --- Entity tile (tenant cards and the like) ---------------------------- */
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-5);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-lg);
+  box-shadow: var(--sh-1);
+  overflow: hidden;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+.tile:hover {
+  transform: translateY(-4px);
+  border-color: var(--c-brand);
+  box-shadow: var(--sh-2), var(--sh-glow);
+}
+.tile-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+.tile-title {
+  font-weight: 680;
+  letter-spacing: -0.012em;
+}
+.tile-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  padding-top: var(--s-3);
+  border-top: 1px dashed var(--c-border);
+}
+.tile-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s-2) var(--s-3);
+}
+.tile-metric .k {
+  font-size: var(--t-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 700;
+  color: var(--c-text-3);
+}
+.tile-metric .v {
+  font-weight: 660;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Quick action: a compact, iconic link used on the overview. */
+.quick {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-text);
+  font-weight: 620;
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+}
+.quick:hover {
+  transform: translateY(-2px);
+  border-color: var(--c-brand);
+  box-shadow: var(--sh-glow);
+  text-decoration: none;
+}
+.quick .nav-chip {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: var(--r-sm);
+  background: var(--g-brand-dim);
+  color: var(--c-brand);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.quick:hover .nav-chip {
+  transform: rotate(-8deg) scale(1.08);
+}
+.quick .arrow {
+  margin-left: auto;
+  color: var(--c-text-3);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.quick:hover .arrow {
+  transform: translateX(3px);
+  color: var(--c-brand);
+}
+
+/* --- Key/value list ----------------------------------------------------- */
+
+/**
+ * Label beside a value, used by status panels and diagnostic dialogs.
+ *
+ * A flex row cannot do this: a long value with nowhere to break sets the
+ * row's minimum width, which widens the card and, in a two-column layout,
+ * the page itself. A grid with minmax(0, 1fr) lets the value wrap instead.
+ */
+.kv {
+  display: grid;
+  grid-template-columns: minmax(0, 132px) minmax(0, 1fr);
+  gap: var(--s-1) var(--s-3);
+  align-items: baseline;
+  padding: var(--s-1) 0;
+}
+.kv + .kv {
+  border-top: 1px solid var(--c-hairline);
+}
+.kv > .k {
+  font-size: var(--t-sm);
+  color: var(--c-text-2);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kv > .v {
+  font-weight: 640;
+  min-width: 0;
+  /* URLs and model ids have no spaces, so they need an explicit break rule. */
+  overflow-wrap: anywhere;
+}
+.kv > .v.mono {
+  font-weight: 560;
+}
+/* Wide labels earn their own line once the panel gets narrow. */
+@media (max-width: 560px) {
+  .kv {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* --- Table -------------------------------------------------------------- */
 
 .table-wrap {
   background: var(--c-surface);
@@ -396,13 +680,17 @@ tbody td {
   vertical-align: middle;
 }
 tbody tr {
-  transition: background var(--dur-1) var(--ease-out);
+  position: relative;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
 }
 tbody tr:last-child td {
   border-bottom: 0;
 }
 tbody tr:hover {
   background: var(--c-surface-2);
+  box-shadow: inset 3px 0 0 var(--c-brand);
 }
 
 td.wrap,
@@ -420,7 +708,7 @@ td.actions {
   text-align: right;
 }
 
-/* --- Badge ------------------------------------------------------------- */
+/* --- Badge -------------------------------------------------------------- */
 
 .badge {
   display: inline-flex;
@@ -454,6 +742,10 @@ td.actions {
   background: var(--c-info-soft);
   color: var(--c-info);
 }
+.badge--accent {
+  background: var(--c-accent-soft);
+  color: var(--c-accent);
+}
 
 .badge .dot {
   position: relative;
@@ -473,7 +765,7 @@ td.actions {
   animation: pulse-ring 2.4s var(--ease-out) infinite;
 }
 
-/* --- Avatar ------------------------------------------------------------ */
+/* --- Avatar ------------------------------------------------------------- */
 
 .avatar {
   display: grid;
@@ -497,7 +789,7 @@ td.actions {
   border-radius: var(--r-sm);
 }
 
-/* --- Empty state ------------------------------------------------------- */
+/* --- Empty state -------------------------------------------------------- */
 
 .empty {
   display: flex;
@@ -506,7 +798,7 @@ td.actions {
   gap: var(--s-3);
   padding: var(--s-8) var(--s-5);
   text-align: center;
-  animation: rise-in var(--dur-3) var(--ease-out) both;
+  animation: lift-in var(--dur-4) var(--ease-out) both;
 }
 .empty .icon {
   color: var(--c-brand);
@@ -514,6 +806,7 @@ td.actions {
   border-radius: var(--r-lg);
   background: var(--g-brand-dim);
   box-sizing: content-box;
+  animation: glow-breathe 4.5s var(--ease-in-out) infinite;
 }
 .empty h3 {
   font-size: var(--t-lg);
@@ -523,7 +816,7 @@ td.actions {
   max-width: 44ch;
 }
 
-/* --- Skeleton ---------------------------------------------------------- */
+/* --- Skeleton ----------------------------------------------------------- */
 
 .skeleton {
   border-radius: var(--r-sm);
@@ -537,7 +830,7 @@ td.actions {
   animation: shimmer 1.4s var(--ease-in-out) infinite;
 }
 
-/* --- Notice ------------------------------------------------------------ */
+/* --- Notice ------------------------------------------------------------- */
 
 .notice {
   display: flex;
@@ -565,7 +858,7 @@ td.actions {
   color: var(--c-info);
 }
 
-/* --- Copy field -------------------------------------------------------- */
+/* --- Copy field --------------------------------------------------------- */
 
 .copy-field {
   display: flex;
@@ -584,7 +877,7 @@ td.actions {
   min-width: 0;
 }
 
-/* --- Modal ------------------------------------------------------------- */
+/* --- Modal -------------------------------------------------------------- */
 
 .modal-scrim {
   position: fixed;
@@ -594,7 +887,7 @@ td.actions {
   place-items: center;
   padding: var(--s-4);
   background: var(--c-overlay);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
   animation: fade-in var(--dur-2) var(--ease-out);
 }
 
@@ -626,7 +919,124 @@ td.actions {
   gap: var(--s-2);
 }
 
-/* --- Toast ------------------------------------------------------------- */
+/* --- Command palette ---------------------------------------------------- */
+
+.palette-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-palette);
+  display: grid;
+  place-items: start center;
+  padding: 12vh var(--s-4) var(--s-4);
+  background: var(--c-overlay);
+  backdrop-filter: blur(6px);
+  animation: fade-in var(--dur-2) var(--ease-out);
+}
+
+.palette {
+  width: 100%;
+  max-width: 560px;
+  background: var(--c-surface);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-xl);
+  box-shadow: var(--sh-3);
+  overflow: hidden;
+  animation: pop-in var(--dur-3) var(--ease-spring) both;
+}
+
+.palette-search {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--c-border);
+}
+.palette-search .icon {
+  color: var(--c-brand);
+  flex: 0 0 18px;
+}
+.palette-search input {
+  flex: 1;
+  border: 0;
+  background: none;
+  outline: none;
+  font-size: var(--t-lg);
+  font-weight: 560;
+  min-width: 0;
+}
+
+.palette-list {
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: var(--s-2);
+}
+
+.palette-section {
+  padding: var(--s-3) var(--s-3) var(--s-1);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--c-text-3);
+}
+
+.palette-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-3);
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  color: var(--c-text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    transform var(--dur-1) var(--ease-out);
+}
+.palette-item .nav-chip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+}
+.palette-item[data-active="true"] {
+  background: var(--g-brand-dim);
+  transform: translateX(3px);
+}
+.palette-item[data-active="true"] .nav-chip {
+  background: var(--g-brand);
+  color: var(--c-brand-ink);
+}
+.palette-item .sub {
+  font-size: var(--t-xs);
+  font-weight: 560;
+  color: var(--c-text-3);
+}
+.palette-item .push {
+  margin-left: auto;
+}
+
+.palette-foot {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  border-top: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+  font-size: var(--t-xs);
+  color: var(--c-text-3);
+}
+
+/* --- Toast -------------------------------------------------------------- */
 
 .toast-stack {
   position: fixed;
@@ -695,4 +1105,29 @@ td.actions {
 .guide-steps li::marker {
   color: var(--c-brand);
   font-weight: 700;
+}
+
+/* Actions taken on several tenants at once. Hidden until something is ticked. */
+.bulk-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  margin-bottom: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border: 1px solid var(--c-brand);
+  border-radius: var(--r-md);
+  background: var(--g-brand-dim);
+  animation: rise-in var(--dur-2) var(--ease-out) both;
+}
+
+/* Numbered marker for the setup guide. */
+.step-dot {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: var(--t-sm);
 }

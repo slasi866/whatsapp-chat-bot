@@ -1,0 +1,69 @@
+[
+  {
+    "name": "bot-mode-composer",
+    "enabled": true,
+    "warning": "Bot masih menjawab percakapan ini. Ambil alih dulu agar customer tidak menerima dua jawaban."
+  },
+  {
+    "name": "history-truncation",
+    "bubbles": 200,
+    "older_button": 0,
+    "text": "C0\nContact 000\n628000000000\nbot\n23 jam lagi\nAmbil alih"
+  },
+  {
+    "name": "thread-race",
+    "selected": "Contact 001",
+    "displayed": "C0\nContact 000\n628000000000\nbot\n23 jam lagi\nAmbil alih"
+  },
+  {
+    "name": "repeated-enter",
+    "send_calls": 3
+  },
+  {
+    "name": "pagination-end",
+    "rows": 120,
+    "more": 0
+  },
+  {
+    "name": "pagination-after-refresh",
+    "rows": 120,
+    "more": 1
+  },
+  {
+    "name": "older-thread-refresh",
+    "chat_heads": 0,
+    "placeholder": "Pilih percakapan\n\nTranskrip dan kolom balasan muncul di sini."
+  },
+  {
+    "name": "status-filter",
+    "rows": 120,
+    "bot_rows": 60
+  },
+  {
+    "name": "search-unloaded",
+    "text": "Tidak ada yang cocok\n\nUbah kata kunci atau filter status.",
+    "load_more": 0
+  },
+  {
+    "name": "mobile-populated-inbox",
+    "sizes": {
+      "viewport": 390,
+      "body": 415,
+      "html": 415,
+      "height": 13515,
+      "composerTop": 13413.265625,
+      "chatScrollHeight": 12881
+    }
+  },
+  {
+    "name": "lead-search-unloaded",
+    "text": "Lead\n\n50 lead terkumpul dari percakapan bot.\n\nTidak ada lead yang cocok\nMuat lebih banyak"
+  },
+  {
+    "name": "navigation-race",
+    "url": "http://127.0.0.1:53329/app/#/t/qa/leads",
+    "title": "Lead \u00b7 QA Fixture",
+    "inbox_on_page": 1,
+    "leads_heading": 0
+  }
+]

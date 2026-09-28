@@ -3,6 +3,7 @@ import { chunkText } from './chunker';
 import { newId, nowSeconds } from './ids';
 import { sha256Hex } from './crypto';
 import { recordEmbeddingTokens } from './usage';
+import { errorText } from './operations';
 
 // Workers AI accepts a bounded array per embedding call.
 const EMBED_BATCH = 50;
@@ -51,6 +52,9 @@ export interface IngestResult {
   documentId: string;
   chunkCount: number;
   deduplicated: boolean;
+  /** Set when another document already holds this exact text. */
+  duplicateOf?: { id: string; title: string } | null;
+  status: string;
 }
 
 /**
@@ -63,29 +67,64 @@ export async function ingestDocument(
   title: string,
   content: string,
   source: string | null,
+  replacesId: string | null = null,
 ): Promise<IngestResult> {
   const contentHash = await sha256Hex(`${title}::${content}`);
 
   const existing = await env.DB.prepare(
-    'SELECT id, chunk_count FROM documents WHERE tenant_id = ? AND content_hash = ?',
+    "SELECT id, chunk_count, status FROM documents WHERE tenant_id = ? AND content_hash = ? AND status != 'superseded'",
   )
     .bind(tenantId, contentHash)
-    .first<{ id: string; chunk_count: number }>();
-  if (existing) {
-    return { documentId: existing.id, chunkCount: existing.chunk_count, deduplicated: true };
+    .first<{ id: string; chunk_count: number; status: string }>();
+  if (existing && ['ready', 'indexing'].includes(existing.status)) {
+    return { documentId: existing.id, chunkCount: existing.chunk_count, deduplicated: true, status: existing.status };
   }
 
-  const chunks = chunkText(content);
-  if (chunks.length === 0) throw new Error('Document has no indexable text');
+  /**
+    * The identity hash covers the title too, so the same price list saved under
+    * two names is two documents competing for the same question. That is worth
+    * warning about rather than blocking: a client may legitimately want both.
+    */
+  const twin = await env.DB.prepare(
+    "SELECT id, title FROM documents WHERE tenant_id = ? AND content = ? AND status IN ('ready','indexing') LIMIT 1",
+  )
+    .bind(tenantId, content)
+    .first<{ id: string; title: string }>();
 
-  const documentId = newId('doc');
+  const chunks = chunkText(content);
+  if (chunks.length === 0) throw new Error('Dokumen tidak berisi teks yang bisa diindeks.');
+
+  const documentId = existing?.id ?? newId('doc');
+  const parent = replacesId ? await env.DB.prepare("SELECT id, version FROM documents WHERE id = ? AND tenant_id = ? AND status = 'ready'")
+    .bind(replacesId, tenantId).first<{ id: string; version: number }>() : null;
+  if (replacesId && !parent) throw new Error('Dokumen yang diganti tidak tersedia atau belum siap.');
 
   await env.DB.prepare(
-    `INSERT INTO documents (id, tenant_id, title, source, content_hash, chunk_count, content, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT OR IGNORE INTO documents (id, tenant_id, title, source, content_hash, chunk_count, content, created_at,
+      updated_at, status, version, replaces_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`,
   )
-    .bind(documentId, tenantId, title, source, contentHash, chunks.length, content, nowSeconds())
+    .bind(documentId, tenantId, title, source, contentHash, chunks.length, content, nowSeconds(), nowSeconds(),
+      parent ? parent.version + 1 : 1, parent?.id ?? null)
     .run();
+
+  const claimed = await env.DB.prepare(`UPDATE documents SET status = 'indexing', error = NULL, indexed_at = NULL,
+    index_lease_until = ?, updated_at = ? WHERE id = ? AND status IN ('pending', 'failed') RETURNING id`)
+    .bind(nowSeconds() + 300, nowSeconds(), documentId).first();
+  if (!claimed) {
+    const current = await env.DB.prepare("SELECT id, chunk_count, status FROM documents WHERE tenant_id = ? AND content_hash = ? AND status != 'superseded'")
+      .bind(tenantId, contentHash).first<{ id: string; chunk_count: number; status: string }>();
+    if (!current) throw new Error('Dokumen berubah saat diunggah; muat ulang lalu coba lagi.');
+    return { documentId: current.id, chunkCount: current.chunk_count, deduplicated: true, status: current.status };
+  }
+
+  try {
+  // Retries replace only staging chunks. The previous ready document remains active.
+  const oldChunks = await env.DB.prepare('SELECT id FROM chunks WHERE document_id = ? AND active = 0').bind(documentId).all<{ id: string }>();
+  for (let i = 0; i < oldChunks.results.length; i += 500) {
+    await env.VECTORIZE.deleteByIds(oldChunks.results.slice(i, i + 500).map((row) => row.id));
+  }
+  await env.DB.prepare('DELETE FROM chunks WHERE document_id = ? AND active = 0').bind(documentId).run();
 
   // Each chunk is prefixed with its document title so the embedding carries
   // topical context that a bare fragment would lose.
@@ -100,7 +139,7 @@ export async function ingestDocument(
   await env.DB.batch(
     chunkRows.map((chunk) =>
       env.DB.prepare(
-        'INSERT INTO chunks (id, document_id, tenant_id, ordinal, text) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO chunks (id, document_id, tenant_id, ordinal, text, active) VALUES (?, ?, ?, ?, ?, 0)',
       ).bind(chunk.id, documentId, tenantId, chunk.ordinal, chunk.text),
     ),
   );
@@ -114,13 +153,68 @@ export async function ingestDocument(
     await env.VECTORIZE.upsert(toUpsert.slice(i, i + UPSERT_BATCH));
   }
 
-  return { documentId, chunkCount: chunks.length, deduplicated: false };
+  await env.DB.prepare('UPDATE documents SET indexed_at = ?, updated_at = ? WHERE id = ?')
+    .bind(nowSeconds(), nowSeconds(), documentId).run();
+  return {
+    documentId,
+    chunkCount: chunks.length,
+    deduplicated: false,
+    duplicateOf: twin && twin.id !== documentId ? twin : null,
+    status: 'indexing',
+  };
+  } catch (error) {
+    await env.DB.prepare("UPDATE documents SET status = 'failed', error = ?, index_lease_until = 0, updated_at = ? WHERE id = ?")
+      .bind(errorText(error), nowSeconds(), documentId).run();
+    throw error;
+  }
+}
+
+/** Publish staged versions only after the vectors are visible. Text/version switch is atomic in D1. */
+export async function finalizeDocuments(env: Env, tenantId?: string): Promise<void> {
+  await env.DB.prepare(`UPDATE documents SET status = 'failed', error = 'Proses indexing terputus. Coba indeks ulang.'
+    WHERE status = 'indexing' AND index_lease_until < ? AND indexed_at IS NULL`).bind(nowSeconds()).run();
+  const docs = await env.DB.prepare(`SELECT id, tenant_id, replaces_id, chunk_count, indexed_at FROM documents
+    WHERE status = 'indexing' AND indexed_at <= ? ${tenantId ? 'AND tenant_id = ?' : ''} LIMIT 10`)
+    .bind(nowSeconds() - 45, ...(tenantId ? [tenantId] : [])).all<{ id: string; tenant_id: string; replaces_id: string | null; chunk_count: number; indexed_at: number }>();
+  for (const doc of docs.results) {
+    const chunks = await env.DB.prepare('SELECT id FROM chunks WHERE document_id = ?').bind(doc.id).all<{ id: string }>();
+    let visible = 0;
+    for (let i = 0; i < chunks.results.length; i += 100) {
+      visible += (await env.VECTORIZE.getByIds(chunks.results.slice(i, i + 100).map((row) => row.id))).length;
+    }
+    if (!visible || visible !== doc.chunk_count) {
+      if (doc.indexed_at < nowSeconds() - 900) await env.DB.prepare(`UPDATE documents SET status = 'failed',
+        error = 'Index belum tersedia setelah 15 menit. Coba indeks ulang.', index_lease_until = 0 WHERE id = ? AND status = 'indexing'`).bind(doc.id).run();
+      continue;
+    }
+    // Evaluate the source version inside the same transaction as publication.
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE documents SET status = 'ready', reviewed_at = ?, updated_at = ?, index_lease_until = 0
+        WHERE id = ? AND status = 'indexing' AND (replaces_id IS NULL OR EXISTS
+          (SELECT 1 FROM documents parent WHERE parent.id = documents.replaces_id AND parent.status = 'ready'))`)
+        .bind(nowSeconds(), nowSeconds(), doc.id),
+      env.DB.prepare("UPDATE documents SET status = 'superseded' WHERE id = ? AND changes() > 0").bind(doc.replaces_id),
+      env.DB.prepare("UPDATE chunks SET active = 1 WHERE document_id = ? AND EXISTS (SELECT 1 FROM documents WHERE id = ? AND status = 'ready')").bind(doc.id, doc.id),
+      env.DB.prepare("UPDATE chunks SET active = 0 WHERE document_id = ? AND EXISTS (SELECT 1 FROM documents WHERE id = ? AND status = 'superseded')").bind(doc.replaces_id, doc.replaces_id),
+      env.DB.prepare(`UPDATE documents SET status = 'failed', error = 'Versi sumber sudah berubah. Muat ulang dokumen terbaru.'
+        WHERE id = ? AND status = 'indexing' AND replaces_id IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM documents parent WHERE parent.id = documents.replaces_id AND parent.status = 'ready')`).bind(doc.id),
+    ]);
+  }
+  // Retain version text for audit, but remove obsolete vectors from search candidates.
+  const obsolete = await env.DB.prepare(`SELECT c.id FROM chunks c JOIN documents d ON d.id = c.document_id
+    WHERE c.active = 0 AND d.status IN ('superseded','failed') ${tenantId ? 'AND c.tenant_id = ?' : ''} LIMIT 500`)
+    .bind(...(tenantId ? [tenantId] : [])).all<{ id: string }>();
+  if (obsolete.results.length) {
+    await env.VECTORIZE.deleteByIds(obsolete.results.map((row) => row.id));
+    await env.DB.batch(obsolete.results.map((row) => env.DB.prepare('DELETE FROM chunks WHERE id = ? AND active = 0').bind(row.id)));
+  }
 }
 
 /** Full stored text of one document, for reading it back in the console. */
 export async function getDocument(env: Env, tenantId: string, documentId: string) {
   return env.DB.prepare(
-    `SELECT id, title, source, chunk_count, content, created_at
+    `SELECT id, title, source, chunk_count, content, created_at, status, error, version, reviewed_at, replaces_id
      FROM documents WHERE id = ? AND tenant_id = ?`,
   )
     .bind(documentId, tenantId)
@@ -149,7 +243,7 @@ export async function deleteDocument(
     .bind(documentId)
     .all<{ id: string }>();
   const ids = chunks.results.map((row) => row.id);
-  if (ids.length) await env.VECTORIZE.deleteByIds(ids);
+  for (let i = 0; i < ids.length; i += 500) await env.VECTORIZE.deleteByIds(ids.slice(i, i + 500));
 
   // chunks rows cascade from the documents delete.
   await env.DB.prepare('DELETE FROM documents WHERE id = ?').bind(documentId).run();
@@ -172,7 +266,7 @@ export async function retrieve(
   if (!vector) return [];
 
   const matches = await env.VECTORIZE.query(vector, {
-    topK,
+    topK: Math.min(100, topK * 4),
     filter: { tenant_id: tenantId },
     returnMetadata: 'indexed',
   });
@@ -184,7 +278,7 @@ export async function retrieve(
   const rows = await env.DB.prepare(
     `SELECT c.id, c.text, d.title
      FROM chunks c JOIN documents d ON d.id = c.document_id
-     WHERE c.id IN (${placeholders}) AND c.tenant_id = ?`,
+     WHERE c.id IN (${placeholders}) AND c.tenant_id = ? AND c.active = 1 AND d.status = 'ready'`,
   )
     .bind(...relevant.map((match) => match.id), tenantId)
     .all<{ id: string; text: string; title: string }>();
@@ -195,5 +289,5 @@ export async function retrieve(
       const row = byId.get(match.id);
       return row ? { text: row.text, title: row.title, score: match.score } : null;
     })
-    .filter((chunk): chunk is RetrievedChunk => chunk !== null);
+    .filter((chunk): chunk is RetrievedChunk => chunk !== null).slice(0, topK);
 }

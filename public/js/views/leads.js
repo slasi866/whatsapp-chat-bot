@@ -1,3 +1,6 @@
+import { pagedList } from '../components/paged-list.js';
+import { icon } from '../components/icon.js';
+import { input, select } from '../components/ui.js';
 import { h, mount } from '../core/dom.js';
 import { endpoints } from '../core/api.js';
 import { store } from '../core/store.js';
@@ -24,113 +27,32 @@ export function skeleton() {
 
 const PAGE_SIZE = 50;
 
-export async function render() {
-  const first = await endpoints.listLeads(store.tenantId, { limit: PAGE_SIZE });
-  const leads = first.leads;
-  let nextOffset = first.next_offset;
-  let hasMore = first.has_more;
-
-  if (leads.length === 0) {
-    return h(
-      'div',
-      {},
-      pageHead('Lead', 'Kontak yang dikumpulkan bot dari percakapan.'),
-      emptyCard({
-        iconName: 'target',
-        title: 'Belum ada lead',
-        message:
-          'Bot menyimpan lead begitu customer menyebut namanya bersama kontak atau minat pada produk tertentu.',
-      }),
-    );
-  }
-
-  const tableSlot = h('div', {});
-
-  const draw = (query) => {
-    const term = query.trim().toLowerCase();
-    const visible = term
-      ? leads.filter((lead) =>
-          [lead.name, lead.phone, lead.email, lead.interest]
-            .filter(Boolean)
-            .some((value) => String(value).toLowerCase().includes(term)),
-        )
-      : leads;
-
-    if (visible.length === 0) {
-      mount(
-        tableSlot,
-        h(
-          'div',
-          { class: 'card' },
-          emptyState({ iconName: 'search', title: 'Tidak ada lead yang cocok' }),
-        ),
-      );
-      return;
-    }
-
-    mount(
-      tableSlot,
-      dataTable(COLUMNS, visible, (lead) => [
-        h(
-          'div',
-          { class: 'row' },
-          avatar(lead.name || lead.phone, lead.phone, true),
-          h('span', { class: 'strong', text: lead.name || '-' }),
-        ),
-        h('span', { class: 'mono', text: lead.phone ?? '-' }),
-        lead.email ? h('a', { href: `mailto:${lead.email}`, text: lead.email }) : '-',
-        lead.interest || '-',
-        h('span', { class: 'muted', text: lead.notes || '-' }),
-        h('span', { class: 't-sm muted', text: fmtDateTime(lead.created_at) }),
-      ]),
-    );
-  };
-
-  let filter = '';
-  draw('');
-
-  const heading = h('p', { text: `${leads.length} lead terkumpul dari percakapan bot.` });
-
-  const moreButton = button({
-    label: 'Muat lebih banyak',
-    variant: 'ghost',
-    onClick: async () => {
-      setLoading(moreButton, true);
-      try {
-        const next = await endpoints.listLeads(store.tenantId, {
-          limit: PAGE_SIZE,
-          offset: nextOffset,
-        });
-        leads.push(...next.leads);
-        nextOffset = next.next_offset;
-        hasMore = next.has_more;
-        heading.textContent = `${leads.length} lead dimuat.`;
-        draw(filter);
-        if (!hasMore) moreButton.remove();
-      } catch (error) {
-        toast(error.message, 'error');
-      } finally {
-        setLoading(moreButton, false);
-      }
-    },
+export async function render({ isCurrent = () => true } = {}) {
+  const id = store.tenantId;
+  const list = await pagedList({ label: 'lead', isCurrent,
+    load: async (paging) => { const data = await endpoints.listLeads(id, paging); return { ...data, items: data.leads }; },
+    renderRows: (rows) => rows.length ? dataTable([...COLUMNS, { label: 'Status' }, { label: 'Nilai penjualan' }], rows, (lead) => {
+      const state = select({ value: lead.status ?? 'new', options: ['new','qualified','won','lost'].map((value) => ({ value, label: value })) });
+      const value = input({ type: 'number', min: '0', value: lead.sale_value ?? '', placeholder: 'Rupiah' }); value.step = 'any';
+      const save = button({ label: 'Simpan', size: 'sm', onClick: async () => {
+        setLoading(save, true);
+        try { await endpoints.updateLead(id, lead.id, { status: state.value, sale_value: value.value === '' ? null : Number(value.value) }); toast('Lead diperbarui.', 'success'); }
+        catch (error) { toast(error.message, 'error'); } finally { setLoading(save, false); }
+      } });
+      return [lead.name || '-', lead.phone || '-', lead.email || '-', lead.interest || '-', lead.notes || '-', fmtDateTime(lead.created_at), state, h('div', { class: 'col' }, value, save)];
+    }) : emptyCard({ iconName: 'target', title: 'Tidak ada lead', message: 'Ubah pencarian atau tunggu lead dari percakapan.' }),
   });
+  const exportButton = h(
+    'a',
+    { class: 'btn', href: endpoints.exportLeads(id), download: '' },
+    icon('chart', 16),
+    h('span', { class: 'btn-label', text: 'Ekspor CSV' }),
+  );
 
   return h(
     'div',
     {},
-    h('div', { class: 'page-head' }, h('div', {}, h('h1', { text: 'Lead' }), heading)),
-    h(
-      'div',
-      { style: { maxWidth: '340px', marginBottom: '14px' } },
-      searchInput({
-        placeholder: 'Cari nama, nomor, email...',
-        onInput: (event) => {
-          filter = event.target.value;
-          draw(filter);
-        },
-      }),
-    ),
-    tableSlot,
-    hasMore ? h('div', { style: { marginTop: '14px' } }, moreButton) : null,
+    pageHead('Lead', 'Tinjau lead, tandai qualified/won, dan catat nilai penjualan.', [exportButton], 'Company'),
+    list.node,
   );
 }

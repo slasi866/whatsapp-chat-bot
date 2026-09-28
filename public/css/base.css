@@ -67,6 +67,15 @@ svg {
   max-width: 100%;
 }
 
+/**
+ * A layout class that sets `display` beats the hidden attribute's own default
+ * of `display: none`, so a hidden .field or .row would still be painted. This
+ * puts the attribute back in charge wherever views toggle `node.hidden`.
+ */
+[hidden] {
+  display: none !important;
+}
+
 button,
 input,
 select,
@@ -94,26 +103,52 @@ ul {
   color: var(--c-text);
 }
 
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--c-border-strong) transparent;
-}
+/**
+ * Scrollbars.
+ *
+ * Chrome honours `scrollbar-color` by tinting the operating system's own
+ * scrollbar -- arrow buttons and all -- and then ignores the ::-webkit rules
+ * entirely. So the pseudo-elements are left to do the work there, and the
+ * standard properties are scoped to engines that have no pseudo-elements,
+ * which in practice means Firefox.
+ */
 *::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
+}
+/* The stepper arrows are what make a scrollbar look like a 1998 dialog. */
+*::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner {
+  background: transparent;
 }
 *::-webkit-scrollbar-thumb {
   background: var(--c-border-strong);
+  /* Transparent border plus content-box clipping is what insets the thumb,
+     so it reads as a floating pill rather than a filled channel. */
   border: 3px solid transparent;
   background-clip: content-box;
   border-radius: var(--r-full);
+  transition: background var(--dur-2) var(--ease-out);
 }
 *::-webkit-scrollbar-thumb:hover {
   background: var(--c-text-3);
   background-clip: content-box;
 }
-*::-webkit-scrollbar-track {
-  background: transparent;
+*::-webkit-scrollbar-thumb:active {
+  background: var(--c-brand);
+  background-clip: content-box;
+}
+
+@supports (scrollbar-width: thin) and (not selector(::-webkit-scrollbar)) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--c-border-strong) transparent;
+  }
 }
 
 /* --- Utilities ---------------------------------------------------------- */

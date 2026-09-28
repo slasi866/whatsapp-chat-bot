@@ -1,5 +1,7 @@
 import type { Env } from '../types';
 import { nowSeconds } from '../lib/ids';
+import { RESTORE_WINDOW_DAYS, purgeDeletedTenants } from '../lib/tenants';
+import { recordAudit } from '../lib/audit';
 
 /**
  * Scheduled clean-up.
@@ -46,8 +48,16 @@ export async function runRetention(env: Env): Promise<void> {
   const dedupeDays = Number(env.DEDUPE_RETENTION_DAYS) || 3;
   const processed = await deleteOlderThan(env, 'processed_messages', now - dedupeDays * 86400);
 
+  // Tenants deleted from the console are tombstones until this runs; the
+  // cascade takes their conversations, documents and usage with them.
+  const purged = await purgeDeletedTenants(env);
+  for (const tenantId of purged) {
+    await recordAudit(env, 'system', 'tenant.purge', { tenantId, detail: { after_days: RESTORE_WINDOW_DAYS } });
+  }
+
   console.info(
     `retention swept messages=${messages} (older than ${messageDays}d) ` +
-      `processed_messages=${processed} (older than ${dedupeDays}d)`,
+      `processed_messages=${processed} (older than ${dedupeDays}d) ` +
+      `purged_tenants=${purged.length} (deleted over ${RESTORE_WINDOW_DAYS}d ago)`,
   );
 }

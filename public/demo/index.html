@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Coba Pesat AI Advisor</title>
+    <meta name="description" content="Demo wawancara bisnis Pesat AI Advisor, seperti yang berjalan di WhatsApp." />
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      :root {
+        --navy: #0b0f1a;
+        --navy-2: #131a2b;
+        --purple: #7c3aed;
+        --line: #26304a;
+        --text: #eef2ff;
+        --muted: #9aa7c7;
+        --bubble-in: #1b2438;
+        --bubble-out: #0f3b34;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: radial-gradient(1200px 600px at 50% -10%, #1a1140 0%, var(--navy) 60%);
+        color: var(--text);
+        font: 15px/1.55 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+      }
+      header {
+        position: sticky;
+        top: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 16px calc(14px + env(safe-area-inset-top, 0px));
+        background: rgba(11, 15, 26, 0.92);
+        border-bottom: 1px solid var(--line);
+        backdrop-filter: blur(8px);
+      }
+      .avatar {
+        width: 38px; height: 38px; border-radius: 50%;
+        background: linear-gradient(135deg, var(--purple), #4f46e5);
+        display: grid; place-items: center; font-weight: 700;
+      }
+      .who { font-weight: 650; letter-spacing: -0.01em; }
+      .sub { font-size: 12px; color: var(--muted); }
+      main {
+        flex: 1;
+        width: 100%;
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .bubble {
+        max-width: 86%;
+        padding: 10px 13px;
+        border-radius: 14px;
+        background: var(--bubble-in);
+        border: 1px solid var(--line);
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        animation: rise 220ms ease-out;
+      }
+      .bubble.out { align-self: flex-end; background: var(--bubble-out); border-color: #1d5c50; }
+      @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+      .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+      .choice {
+        padding: 9px 13px; border-radius: 999px; cursor: pointer; font: inherit;
+        background: rgba(124, 58, 237, 0.14); color: var(--text);
+        border: 1px solid rgba(124, 58, 237, 0.55);
+      }
+      .choice:hover { background: rgba(124, 58, 237, 0.26); }
+      .meta { font-size: 12px; color: var(--muted); text-align: center; padding: 4px 0; }
+      .dots span {
+        display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%;
+        background: var(--muted); animation: blink 1.2s infinite;
+      }
+      .dots span:nth-child(2) { animation-delay: 0.2s; }
+      .dots span:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes blink { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
+      footer {
+        position: sticky; bottom: 0;
+        padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+        background: rgba(11, 15, 26, 0.94);
+        border-top: 1px solid var(--line);
+        backdrop-filter: blur(8px);
+      }
+      form { display: flex; gap: 8px; max-width: 720px; margin: 0 auto; }
+      input[type="text"] {
+        flex: 1; padding: 12px 14px; border-radius: 999px; font: inherit;
+        background: var(--navy-2); color: var(--text); border: 1px solid var(--line);
+      }
+      input[type="text"]:focus { outline: none; border-color: var(--purple); }
+      button[type="submit"] {
+        padding: 0 18px; border-radius: 999px; font: inherit; font-weight: 650; cursor: pointer;
+        background: linear-gradient(135deg, var(--purple), #4f46e5); color: #fff; border: 0;
+      }
+      button:disabled { opacity: 0.55; cursor: not-allowed; }
+      .warn { color: #fca5a5; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="avatar">P</div>
+      <div>
+        <div class="who">Pesat AI Advisor</div>
+        <div class="sub" id="status">demo · sama persis dengan yang berjalan di WhatsApp</div>
+      </div>
+    </header>
+
+    <main id="thread"></main>
+
+    <footer>
+      <form id="form">
+        <input id="box" type="text" autocomplete="off" placeholder="Tulis nama bisnis anda…" />
+        <button type="submit" id="send">Kirim</button>
+      </form>
+    </footer>
+
+    <script type="module">
+      const token = new URLSearchParams(location.search).get('t') ?? '';
+      const thread = document.getElementById('thread');
+      const form = document.getElementById('form');
+      const box = document.getElementById('box');
+      const send = document.getElementById('send');
+      const status = document.getElementById('status');
+      const history = [];
+
+      function bubble(text, outbound) {
+        const node = document.createElement('div');
+        node.className = outbound ? 'bubble out' : 'bubble';
+        node.textContent = text;
+        thread.append(node);
+        node.scrollIntoView({ block: 'end', behavior: 'smooth' });
+        return node;
+      }
+
+      function meta(text, warn) {
+        const node = document.createElement('div');
+        node.className = warn ? 'meta warn' : 'meta';
+        node.textContent = text;
+        thread.append(node);
+        node.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      }
+
+      /** The options WhatsApp would draw as buttons; a tap answers with one. */
+      function choices(options) {
+        const row = document.createElement('div');
+        row.className = 'choices';
+        for (const option of options) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'choice';
+          chip.textContent = option;
+          chip.addEventListener('click', () => {
+            row.remove();
+            ask(option);
+          });
+          row.append(chip);
+        }
+        thread.append(row);
+        row.scrollIntoView({ block: 'end', behavior: 'smooth' });
+      }
+
+      function typing() {
+        const node = document.createElement('div');
+        node.className = 'bubble dots';
+        node.innerHTML = '<span></span><span></span><span></span>';
+        thread.append(node);
+        node.scrollIntoView({ block: 'end', behavior: 'smooth' });
+        return node;
+      }
+
+      async function ask(text) {
+        bubble(text, true);
+        box.value = '';
+        send.disabled = true;
+        const pending = typing();
+        try {
+          const response = await fetch('/api/demo/advisor', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token, text, history }),
+          });
+          const data = await response.json();
+          pending.remove();
+          if (!response.ok) {
+            meta(data.error ?? 'Gagal menghubungi Advisor.', true);
+            return;
+          }
+          bubble(data.reply, false);
+          history.push({ role: 'user', content: text }, { role: 'assistant', content: data.reply });
+          if (data.choices?.length) choices(data.choices);
+          status.textContent = data.final
+            ? 'sesi selesai · ketik apa saja untuk mulai lagi'
+            : `pertanyaan ${data.question_number} dari ${data.max_questions}`;
+          if (data.final) history.length = 0;
+        } catch (error) {
+          pending.remove();
+          meta('Koneksi terputus. Coba lagi.', true);
+        } finally {
+          send.disabled = false;
+          box.focus();
+        }
+      }
+
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const text = box.value.trim();
+        if (text) ask(text);
+      });
+
+      if (!token) {
+        meta('Link demo tidak lengkap. Minta link yang memuat kode akses.', true);
+        box.disabled = true;
+        send.disabled = true;
+      } else {
+        bubble(
+          'Halo! Saya Pesat AI Advisor 👋\n\nBiar saya bisa baca bisnis anda dengan akurat, kirim dulu nama brand anda. Kalau ada, sekalian website, Instagram, atau marketplace yang relevan.',
+          false,
+        );
+        meta('Demo ini memakai AI dan alur yang sama persis dengan bot WhatsApp.');
+      }
+    </script>
+  </body>
+</html>

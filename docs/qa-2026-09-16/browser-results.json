@@ -1,0 +1,184 @@
+[
+  {
+    "name": "landing",
+    "title": "Pesat.ai · Chatbot WhatsApp untuk Company",
+    "broken_anchors": [],
+    "contact": "Siap dicoba\nBuat tenant pertama dalam beberapa menit\n\nMasuk ke console, buat company, tempel dokumennya, lalu uji apa yang akan dibaca bot sebelum customer pertama datang.\n\nBuka console"
+  },
+  {
+    "name": "faq",
+    "total": 6,
+    "opened": 6
+  },
+  {
+    "name": "login",
+    "title": "Daftar tenant · Pesat.ai Console",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nDaftar tenant\n\nBelum ada company yang dilayani.\n\nBelum ada tenant\n\nBuat tenant pertama, sambungkan nomor WhatsApp Business-nya, lalu isi knowledge base agar bot punya bahan menjawab.\n\n+ Tenant baru"
+  },
+  {
+    "name": "version",
+    "file": "js/views/inbox.js",
+    "matches_local": true
+  },
+  {
+    "name": "version",
+    "file": "js/views/settings.js",
+    "matches_local": false
+  },
+  {
+    "name": "version",
+    "file": "js/views/knowledge.js",
+    "matches_local": true
+  },
+  {
+    "name": "version",
+    "file": "js/main.js",
+    "matches_local": true
+  },
+  {
+    "name": "meta-guide",
+    "available": false
+  },
+  {
+    "name": "create-tenant",
+    "url": "https://pesat-wa-bot.pesat-wa-bot.workers.dev/app/#/t/tnt_mu3omzzeb1258db5fd5e/kb",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nKnowledge base\n\nSumber jawaban bot. Bot dilarang menjawab di luar isi dokumen ini.\n\nTambah dokumen\nJudul\nIsi dokumen\nTeks biasa. PDF dan DOCX harus diubah ke teks lebih dulu.\n0 karakter\nSimpan dan indeks\nTes retrieval\n\nLihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.\n\nCari\n0 dokumen terindeks\nKnowledge base masih kosong\n\nTanpa dokumen, bot tidak punya bahan menjawab dan akan selalu mengaku tidak tahu. Mulai dari daftar harga dan FAQ.\n\nTenant dibuat."
+  },
+  {
+    "name": "view-inbox",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nSemua status\nDijawab bot\nDitangani agent\nBelum ada percakapan\n\nPercakapan muncul di sini begitu customer mengirim pesan ke nomor WhatsApp company.\n\nPilih percakapan\n\nTranskrip dan kolom balasan muncul di sini."
+  },
+  {
+    "name": "view-leads",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nLead\n\nKontak yang dikumpulkan bot dari percakapan.\n\nBelum ada lead\n\nBot menyimpan lead begitu customer menyebut namanya bersama kontak atau minat pada produk tertentu."
+  },
+  {
+    "name": "view-usage",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nPemakaian\n\nPaket growth. Kuota dihitung per bulan kalender UTC.\n\ngrowth\nPesan bulan ini\n0\ndari 5.000 · sisa 5.000\nToken input\n0\nToken output\n0\nRata-rata token/pesan\n0\ndasar perhitungan biaya per balasan\nToken embedding\n0\ningest dokumen dan pencarian, ditagih terpisah\nHarian, 30 hari terakhir\nBelum ada pemakaian\n\nAngka muncul setelah bot menjawab pesan pertama.\n\nToken input dan output adalah angka yang dilaporkan provider, jadi bisa dipakai langsung menghitung biaya per balasan. Token embedding memakai laporan Workers AI bila tersedia, dan bila tidak dihitung perkiraan dari jumlah karakter."
+  },
+  {
+    "name": "view-settings",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nPengaturan\n\nQA Beta 20260916 · qa-beta-1789537862\n\nPerilaku bot\nNama company\nBahasa balasan\nBahasa Indonesia\nEnglish\nBahasa Melayu\nBasa Jawa\nModel\nDefault platform\npesat-flash\npesat-pro\npesat-lite\nKosongkan untuk mengikuti default platform.\nNomor agent untuk eskalasi\nDikirimi notifikasi saat bot menyerahkan percakapan.\nTentang bisnis (persona)\nKonteks tetap. Fakta yang sering berubah sebaiknya masuk knowledge base, bukan di sini.\nSapaan pertama\nPesan cadangan saat bot gagal\nDipakai saat kuota habis atau terjadi kegagalan teknis.\nSambungan WhatsApp\nPhone number ID\nPenentu tenant mana yang menerima pesan masuk.\nAccess token baru\nToken lama tidak bisa ditampilkan karena tersimpan terenkripsi.\nKomersial\nBagian ini hanya terlihat dan bisa diubah oleh admin platform.\nPaket\nstarter\ngrowth\nscale\nKuota pesan per bulan\nStatus\naktif\nsuspend\nTenant suspend tidak dijawab bot sama sekali.\nSimpan perubahan\nTindakan admin\n\nRotasi key mencabut key lama milik client seketika. Penghapusan tenant tidak bisa dibatalkan.\n\nRotasi API key\nHapus tenant"
+  },
+  {
+    "name": "view-kb",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta 20260916\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nKnowledge base\n\nSumber jawaban bot. Bot dilarang menjawab di luar isi dokumen ini.\n\nTambah dokumen\nJudul\nIsi dokumen\nTeks biasa. PDF dan DOCX harus diubah ke teks lebih dulu.\n0 karakter\nSimpan dan indeks\nTes retrieval\n\nLihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.\n\nCari\n0 dokumen terindeks\nKnowledge base masih kosong\n\nTanpa dokumen, bot tidak punya bahan menjawab dan akan selalu mengaku tidak tahu. Mulai dari daftar harga dan FAQ."
+  },
+  {
+    "name": "settings-save-empty-persona",
+    "notices": [
+      "Bagian ini hanya terlihat dan bisa diubah oleh admin platform.",
+      "Internal error"
+    ]
+  },
+  {
+    "name": "settings-save-with-persona",
+    "notices": [
+      "Bagian ini hanya terlihat dan bisa diubah oleh admin platform.",
+      "Pengaturan disimpan."
+    ]
+  },
+  {
+    "name": "settings-empty-name",
+    "notices": [
+      "Bagian ini hanya terlihat dan bisa diubah oleh admin platform.",
+      "Internal error",
+      "Pengaturan disimpan."
+    ]
+  },
+  {
+    "name": "settings-invalid-phone",
+    "notices": [
+      "Bagian ini hanya terlihat dan bisa diubah oleh admin platform.",
+      "Pengaturan disimpan.",
+      "Pengaturan disimpan."
+    ]
+  },
+  {
+    "name": "invalid-phone-badge",
+    "text": "QB\nQA Beta Edited\nqa-beta-1789537862\n\t\ngrowth\n\t5.000\t\ntersambung\n\t\naktif\n\t16 Sep 2026, 12.51\t\nBuka"
+  },
+  {
+    "name": "zero-quota",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta Edited\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nPemakaian\n\nPaket growth. Kuota dihitung per bulan kalender UTC.\n\ngrowth\nPesan bulan ini\n0\ndari 0 · sisa 0\nToken input\n0\nToken output\n0\nRata-rata token/pesan\n0\ndasar perhitungan biaya per balasan\nToken embedding\n0\ningest dokumen dan pencarian, ditagih terpisah\nHarian, 30 hari terakhir\nBelum ada pemakaian\n\nAngka muncul setelah bot menjawab pesan pertama.\n\nToken input dan output adalah angka yang dilaporkan provider, jadi bisa dipakai langsung menghitung biaya per balasan. Token embedding memakai laporan Workers AI bila tersedia, dan bila tidak dihitung perkiraan dari jumlah karakter.\n\nPengaturan disimpan."
+  },
+  {
+    "name": "kb-ingest",
+    "text": "P\nPesat.ai Console\nAdmin platform\nKeluar\nPLATFORM\nDaftar tenant\nCOMPANY\nQB\nQA Beta Edited\nqa-beta-1789537862\nInbox\nKnowledge base\nLead\nPemakaian\nPengaturan\nKnowledge base\n\nSumber jawaban bot. Bot dilarang menjawab di luar isi dokumen ini.\n\nTambah dokumen\nJudul\nIsi dokumen\nTeks biasa. PDF dan DOCX harus diubah ke teks lebih dulu.\n0 karakter\nSimpan dan indeks\nDokumen tersimpan. Butuh sekitar 45 detik sebelum bisa ditemukan pencarian, jadi tes retrieval yang dijalankan sekarang mungkin masih kosong.\nTes retrieval\n\nLihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.\n\nCari\n1 dokumen terindeks\nJUDUL\tCHUNK\tDITAMBAHKAN\t\nQA Harga\t1\t16 Sep 2026, 12.51\t"
+  },
+  {
+    "name": "retrieval",
+    "query": "Berapa harga Produk Alpha?",
+    "text": []
+  },
+  {
+    "name": "retrieval",
+    "query": "halo",
+    "text": []
+  },
+  {
+    "name": "retrieval",
+    "query": "saya mau beli",
+    "text": []
+  },
+  {
+    "name": "retrieval",
+    "query": "bisa lebih murah?",
+    "text": []
+  },
+  {
+    "name": "mobile-inbox",
+    "sizes": {
+      "viewport": 390,
+      "body": 390,
+      "html": 390
+    }
+  },
+  {
+    "name": "mobile-settings",
+    "sizes": {
+      "viewport": 390,
+      "body": 390,
+      "html": 390
+    }
+  },
+  {
+    "name": "mobile-usage",
+    "sizes": {
+      "viewport": 390,
+      "body": 390,
+      "html": 390
+    }
+  },
+  {
+    "name": "mobile-kb",
+    "sizes": {
+      "viewport": 390,
+      "body": 390,
+      "html": 390
+    }
+  },
+  {
+    "name": "mobile-leads",
+    "sizes": {
+      "viewport": 390,
+      "body": 390,
+      "html": 390
+    }
+  },
+  {
+    "name": "diagnostics",
+    "available": false
+  },
+  {
+    "name": "rotate-key",
+    "success": true
+  },
+  {
+    "name": "delete-qa-tenant",
+    "url": "https://pesat-wa-bot.pesat-wa-bot.workers.dev/app/#/tenants",
+    "notices": [
+      "Tenant dihapus."
+    ]
+  }
+]

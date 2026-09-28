@@ -13,10 +13,22 @@ EMBEDDING_MODEL = "@cf/baai/bge-m3"
 # Transcripts are kept this long; dedupe rows only need to outlive Meta retries.
 MESSAGE_RETENTION_DAYS = "90"
 DEDUPE_RETENTION_DAYS = "3"
+# Pesat Advisor mode (tenants with bot_mode = 'advisor'). The keys are secrets:
+#   wrangler secret put DEEPSEEK_API_KEY / OPENAI_API_KEY / TAVILY_API_KEY
+ADVISOR_LLM_BASE_URL = "https://api.deepseek.com/v1"
+ADVISOR_LLM_MODEL = "deepseek-chat"
+ADVISOR_IMAGE_MODEL = "gpt-image-1"
+ADVISOR_IMAGE_SIZE = "1024x1024"
+ADVISOR_IMAGE_QUALITY = "medium"
+PESAT_WEB_BASE = "https://pesat.ai/advisor"
+ADVISOR_WEB_ORIGIN = "https://pesat.ai"
 
 # Nightly retention sweep, 03:00 UTC.
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [triggers]
-crons = ["0 3 * * *"]
+crons = ["0 3 * * *", "* * * * *"]
 
 [observability]
 enabled = true

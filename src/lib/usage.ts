@@ -1,5 +1,5 @@
 import type { Env, Tenant } from '../types';
-import { utcDay } from './ids';
+import { newId, nowSeconds, utcDay } from './ids';
 
 export interface UsageTotals {
   messages: number;
@@ -24,27 +24,23 @@ function monthPrefix(): string {
 export async function claimMessageQuota(
   env: Env,
   tenant: Tenant,
+  messageId: string,
 ): Promise<{ allowed: boolean; used: number }> {
-  const row = await env.DB.prepare(
-    `INSERT INTO usage_daily (tenant_id, day, messages) VALUES (?, ?, 1)
-     ON CONFLICT (tenant_id, day) DO UPDATE SET messages = messages + 1
-     RETURNING (SELECT COALESCE(SUM(messages), 0) FROM usage_daily
-                WHERE tenant_id = ? AND day LIKE ?) AS used`,
-  )
-    .bind(tenant.id, utcDay(), tenant.id, `${monthPrefix()}%`)
-    .first<{ used: number }>();
-
-  const used = row?.used ?? 0;
-  if (used <= tenant.monthly_quota) return { allowed: true, used };
-
-  // Over the line, so give the slot back rather than leaving the counter
-  // inflated by every rejected attempt.
-  await env.DB.prepare(
-    'UPDATE usage_daily SET messages = MAX(0, messages - 1) WHERE tenant_id = ? AND day = ?',
-  )
-    .bind(tenant.id, utcDay())
-    .run();
-  return { allowed: false, used: used - 1 };
+  const day = utcDay();
+  // D1 batch is a transaction: changes() refers to the immediately preceding
+  // claim insert. A replay or over-quota attempt contributes exactly zero.
+  await env.DB.batch([
+    env.DB.prepare('INSERT OR IGNORE INTO usage_daily (tenant_id, day, messages) VALUES (?, ?, 0)').bind(tenant.id, day),
+    env.DB.prepare(`INSERT OR IGNORE INTO quota_claims (message_id, tenant_id, day, created_at)
+      SELECT ?, ?, ?, ? WHERE
+      (SELECT COALESCE(SUM(messages), 0) FROM usage_daily WHERE tenant_id = ? AND day LIKE ?) < ?`)
+      .bind(messageId, tenant.id, day, nowSeconds(), tenant.id, `${monthPrefix()}%`, tenant.monthly_quota),
+    env.DB.prepare('UPDATE usage_daily SET messages = messages + changes() WHERE tenant_id = ? AND day = ?').bind(tenant.id, day),
+  ]);
+  const claimed = await env.DB.prepare('SELECT message_id FROM quota_claims WHERE message_id = ? AND tenant_id = ?')
+    .bind(messageId, tenant.id).first();
+  const totals = await getMonthlyUsage(env, tenant.id);
+  return { allowed: Boolean(claimed), used: totals.messages };
 }
 
 /** Records token spend for a message whose quota slot was already claimed. */
@@ -53,16 +49,27 @@ export async function recordTokens(
   tenantId: string,
   inputTokens: number,
   outputTokens: number,
+  context: { provider?: string; source?: string; billing?: string } = {},
 ): Promise<void> {
-  await env.DB.prepare(
+  await env.DB.batch([env.DB.prepare(
     `INSERT INTO usage_daily (tenant_id, day, messages, input_tokens, output_tokens)
      VALUES (?, ?, 0, ?, ?)
      ON CONFLICT (tenant_id, day) DO UPDATE SET
        input_tokens = input_tokens + excluded.input_tokens,
        output_tokens = output_tokens + excluded.output_tokens`,
   )
-    .bind(tenantId, utcDay(), inputTokens, outputTokens)
-    .run();
+    .bind(tenantId, utcDay(), inputTokens, outputTokens),
+    env.DB.prepare(`INSERT INTO usage_events
+      (id, tenant_id, provider, source, billing, input_tokens, output_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(newId('use'), tenantId, context.provider ?? 'pesat', context.source ?? 'generation', context.billing ?? 'platform', inputTokens, outputTokens, nowSeconds()),
+  ]);
+}
+
+export async function recordPlatformDiagnostic(env: Env, input: number, output: number): Promise<void> {
+  await env.DB.prepare(`INSERT INTO usage_events
+    (id, tenant_id, provider, source, billing, input_tokens, output_tokens, created_at)
+    VALUES (?, NULL, 'pesat', 'diagnostic', 'platform', ?, ?, ?)`)
+    .bind(newId('use'), input, output, nowSeconds()).run();
 }
 
 /**
@@ -100,11 +107,12 @@ export async function getMonthlyUsage(env: Env, tenantId: string): Promise<Usage
 }
 
 export async function getDailyUsage(env: Env, tenantId: string, days: number) {
+  const cutoff = new Date(Date.now() - (days - 1) * 86400000).toISOString().slice(0, 10);
   const result = await env.DB.prepare(
     `SELECT day, messages, input_tokens, output_tokens, embedding_tokens
-     FROM usage_daily WHERE tenant_id = ? ORDER BY day DESC LIMIT ?`,
+     FROM usage_daily WHERE tenant_id = ? AND day >= ? ORDER BY day DESC LIMIT ?`,
   )
-    .bind(tenantId, days)
+    .bind(tenantId, cutoff, days)
     .all();
   return result.results;
 }

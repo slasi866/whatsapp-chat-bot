@@ -1,40 +1,93 @@
-/* Application shell: top bar, sidebar navigation, content column. */
+/**
+ * Application shell: sidebar, top bar, content column.
+ *
+ * The sidebar owns the full height of the window and carries the brand; the
+ * top bar sits over the content column only. That split is what lets the
+ * sidebar keep its scroll position and its active-item indicator across
+ * navigation, since only the content column is ever replaced.
+ */
 
 .shell {
   display: grid;
-  grid-template-rows: var(--h-topbar) 1fr;
-  grid-template-columns: var(--w-sidebar) 1fr;
-  grid-template-areas:
-    "topbar topbar"
-    "sidebar content";
+  grid-template-columns: var(--w-sidebar) minmax(0, 1fr);
   min-height: 100vh;
+  background: var(--c-bg);
+  /* Ambient brand wash. Without it the console reads as a plain grey sheet. */
+  background-image: var(--g-canvas);
+  background-attachment: fixed;
+  transition: grid-template-columns var(--dur-3) var(--ease-out);
 }
 
-/* --- Top bar ----------------------------------------------------------- */
+/* Rail mode: icons only, remembered across sessions. */
+.shell[data-rail="true"] {
+  grid-template-columns: var(--w-sidebar-rail) minmax(0, 1fr);
+}
 
-.topbar {
-  grid-area: topbar;
+/* --- Brand lockup ------------------------------------------------------- */
+
+.brand {
   display: flex;
   align-items: center;
   gap: var(--s-3);
-  padding: 0 var(--s-5);
-  /* Frosted rather than solid, so content scrolling under it stays sensed. */
-  background: var(--c-glass);
-  backdrop-filter: saturate(180%) blur(14px);
-  -webkit-backdrop-filter: saturate(180%) blur(14px);
-  border-bottom: 1px solid var(--c-border);
-  position: sticky;
-  top: 0;
-  z-index: var(--z-topbar);
+  min-width: 0;
+  color: var(--c-text);
+}
+.brand:hover {
+  text-decoration: none;
 }
 
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  box-shadow: var(--sh-brand);
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+.brand:hover .brand-mark,
+.brand-mark:hover {
+  transform: rotate(-6deg) scale(1.06);
+}
+.brand-mark--lg {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+  border-radius: 13px;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.12;
+}
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: var(--track-tighter);
+  /* Slow travel across the brand gradient: alive, but never distracting. */
+  background: var(--g-brand);
+  background-size: 220% 220%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: gradient-pan 9s var(--ease-in-out) infinite;
+}
+.brand-sub {
+  font-size: var(--t-xs);
+  font-weight: 640;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--c-text-3);
+}
+
+/* Legacy square mark, kept for the login panel's compact lockup. */
 .logo {
   display: flex;
   align-items: center;
   gap: var(--s-3);
   min-width: 0;
 }
-
 .logo-mark {
   display: grid;
   place-items: center;
@@ -49,37 +102,98 @@
   letter-spacing: -0.03em;
   box-shadow: var(--sh-brand);
 }
-
 .logo-text {
   font-weight: 660;
   letter-spacing: -0.018em;
 }
 
-/* --- Sidebar ----------------------------------------------------------- */
+/* --- Sidebar ------------------------------------------------------------ */
 
 .sidebar {
-  grid-area: sidebar;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-3);
   background: var(--c-surface);
   border-right: 1px solid var(--c-border);
-  padding: var(--s-4) var(--s-3);
-  overflow-y: auto;
-  position: sticky;
-  top: var(--h-topbar);
-  height: calc(100vh - var(--h-topbar));
   z-index: var(--z-sidebar);
+  overflow: hidden;
 }
 
-.nav-group + .nav-group {
-  margin-top: var(--s-5);
+.sidebar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-1) var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.rail-toggle {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out),
+    transform var(--dur-2) var(--ease-spring);
+}
+.rail-toggle:hover {
+  background: var(--c-surface-2);
+  color: var(--c-text);
+  transform: scale(1.08);
+}
+.shell[data-rail="true"] .rail-toggle .icon {
+  transform: rotate(180deg);
+}
+.rail-toggle .icon {
+  transition: transform var(--dur-3) var(--ease-spring);
+}
+
+.sidebar-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: var(--s-1) 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+
+.sidebar-foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--c-border);
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 
 .nav-label {
   padding: var(--s-1) var(--s-3) var(--s-2);
   font-size: var(--t-xs);
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--c-text-3);
+  white-space: nowrap;
+  transition: opacity var(--dur-2) var(--ease-out);
 }
 
 .nav-item {
@@ -88,37 +202,63 @@
   align-items: center;
   gap: var(--s-3);
   padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-md);
   color: var(--c-text-2);
   font-weight: 560;
+  white-space: nowrap;
+  overflow: hidden;
   transition:
-    background var(--dur-1) var(--ease-out),
-    color var(--dur-1) var(--ease-out),
-    transform var(--dur-1) var(--ease-out);
+    background var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-spring);
 }
 .nav-item:hover {
   background: var(--c-surface-2);
   color: var(--c-text);
   text-decoration: none;
-  transform: translateX(2px);
+  transform: translateX(3px);
 }
+
+.nav-item .nav-chip {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-2);
+  color: var(--c-text-2);
+  transition:
+    background var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-spring);
+}
+.nav-item:hover .nav-chip {
+  transform: scale(1.08) rotate(-4deg);
+}
+
 .nav-item[aria-current="page"] {
   background: var(--g-brand-dim);
   color: var(--c-brand);
   font-weight: 680;
 }
+.nav-item[aria-current="page"] .nav-chip {
+  background: var(--g-brand);
+  color: var(--c-brand-ink);
+  box-shadow: var(--sh-brand);
+}
 /* The active marker grows from nothing rather than appearing. */
 .nav-item[aria-current="page"]::before {
   content: "";
   position: absolute;
-  left: calc(var(--s-3) * -1 + 3px);
+  left: 0;
   top: 50%;
   width: 3px;
-  height: 18px;
-  border-radius: var(--r-full);
+  height: 20px;
+  border-radius: 0 var(--r-full) var(--r-full) 0;
   background: var(--g-brand);
   transform: translateY(-50%) scaleY(0);
-  transform-origin: center;
   animation: nav-mark var(--dur-3) var(--ease-spring) forwards;
 }
 
@@ -128,10 +268,14 @@
   }
 }
 
-.nav-item .icon {
-  flex: 0 0 16px;
+.nav-item .nav-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--dur-2) var(--ease-out);
 }
 
+/* Tenant identity block above the tenant-scoped navigation. */
 .nav-tenant {
   display: flex;
   align-items: center;
@@ -141,43 +285,195 @@
   border: 1px solid var(--c-border);
   border-radius: var(--r-md);
   background: var(--g-brand-dim);
+  box-shadow: var(--sh-inset);
   min-width: 0;
+  animation: lift-in var(--dur-4) var(--ease-out) both;
 }
 
-/* --- Content ----------------------------------------------------------- */
+/* Rail mode hides every label and centres what is left. */
+.shell[data-rail="true"] .nav-label,
+.shell[data-rail="true"] .nav-text,
+.shell[data-rail="true"] .brand-text,
+.shell[data-rail="true"] .nav-tenant > .truncate,
+.shell[data-rail="true"] .sidebar-foot .rail-hide {
+  opacity: 0;
+  width: 0;
+  pointer-events: none;
+}
+.shell[data-rail="true"] .nav-item,
+.shell[data-rail="true"] .nav-tenant {
+  justify-content: center;
+  padding-left: var(--s-2);
+  padding-right: var(--s-2);
+}
+.shell[data-rail="true"] .sidebar-head {
+  justify-content: center;
+}
+.shell[data-rail="true"] .rail-toggle {
+  margin-left: 0;
+}
+
+/* In rail mode the label is gone, so the item leans on its title attribute,
+   which the browser renders outside the scrolling sidebar without clipping. */
+.shell[data-rail="true"] .sidebar-head {
+  flex-direction: column;
+  gap: var(--s-2);
+}
+.shell[data-rail="true"] .sidebar-foot .btn {
+  padding: 0;
+}
+.shell[data-rail="true"] .sidebar-foot .btn-label {
+  display: none;
+}
+
+/* --- Main column -------------------------------------------------------- */
+
+.main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-topbar);
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: var(--h-topbar);
+  padding: 0 var(--s-5);
+  /* Frosted rather than solid, so content scrolling under it stays sensed. */
+  background: var(--c-glass);
+  backdrop-filter: saturate(180%) blur(16px);
+  -webkit-backdrop-filter: saturate(180%) blur(16px);
+  border-bottom: 1px solid var(--c-border);
+}
+
+.crumbs {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+  font-size: var(--t-sm);
+  color: var(--c-text-3);
+  font-weight: 600;
+}
+.crumbs .sep {
+  opacity: 0.55;
+}
+.crumbs .here {
+  color: var(--c-text);
+  font-weight: 680;
+}
+.crumbs a {
+  color: var(--c-text-3);
+}
+.crumbs a:hover {
+  color: var(--c-brand);
+  opacity: 1;
+}
+
+/* Trigger for the command palette. Reads as a search field, acts as a button. */
+.palette-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 34px;
+  padding: 0 var(--s-2) 0 var(--s-3);
+  border: 1px solid var(--c-border-strong);
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
+  color: var(--c-text-3);
+  font-size: var(--t-sm);
+  font-weight: 560;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-out);
+}
+.palette-trigger:hover {
+  color: var(--c-text);
+  border-color: var(--c-brand);
+  box-shadow: var(--sh-glow);
+  transform: translateY(-1px);
+}
+.palette-trigger .label {
+  min-width: 104px;
+  text-align: left;
+}
+
+.kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  white-space: nowrap;
+  padding: 2px 6px;
+  border: 1px solid var(--c-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--c-surface);
+  font-family: var(--f-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--c-text-3);
+  line-height: 1.4;
+}
+
+/* Segmented light / dark / system switch. */
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
+}
+.theme-switch button {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 26px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-text-3);
+  cursor: pointer;
+  transition:
+    background var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out),
+    transform var(--dur-2) var(--ease-spring);
+}
+.theme-switch button:hover {
+  color: var(--c-text);
+  transform: scale(1.1);
+}
+.theme-switch button[aria-pressed="true"] {
+  background: var(--c-surface);
+  color: var(--c-brand);
+  box-shadow: var(--sh-1);
+}
+
+/* Full-width strip under the top bar for states that block the whole tenant. */
+.banner-slot:not(:empty) {
+  padding: var(--s-4) var(--s-6) 0;
+}
+.banner-slot .notice {
+  border: 1px solid currentColor;
+}
+
+/* --- Content ------------------------------------------------------------ */
 
 .content {
   position: relative;
-  grid-area: content;
-  padding: var(--s-6);
+  flex: 1;
   min-width: 0;
+  padding: var(--s-6) var(--s-6) var(--s-9);
   isolation: isolate;
-}
-
-/* A soft brand wash at the top of the canvas. Without it the console reads as
-   a plain grey sheet no matter how the components are styled. */
-.content::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 280px;
-  z-index: -1;
-  background: radial-gradient(
-    100% 100% at 50% 0%,
-    rgba(13, 146, 118, 0.07),
-    transparent 70%
-  );
-  pointer-events: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  .content::before {
-    background: radial-gradient(
-      100% 100% at 50% 0%,
-      rgba(45, 212, 170, 0.08),
-      transparent 70%
-    );
-  }
 }
 
 .content.flush {
@@ -186,11 +482,13 @@
   overflow: hidden;
 }
 
+/* Page heading: eyebrow, gradient-tipped title, lede, actions. */
 .page-head {
   display: flex;
   align-items: flex-start;
   gap: var(--s-4);
   margin-bottom: var(--s-6);
+  animation: lift-in var(--dur-4) var(--ease-out) both;
 }
 .page-head .actions {
   margin-left: auto;
@@ -201,7 +499,7 @@
 .page-head h1 {
   font-size: var(--t-2xl);
   letter-spacing: var(--track-display);
-  font-weight: 640;
+  font-weight: 660;
 }
 .page-head h1 + p {
   margin-top: var(--s-2);
@@ -209,17 +507,51 @@
   font-size: var(--t-lg);
   max-width: 68ch;
 }
+.page-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: var(--s-2);
+  padding: 3px 10px 3px 7px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--c-border);
+  background: var(--g-brand-dim);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--c-brand);
+}
+.page-eyebrow i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px var(--c-brand-ring);
+}
 
 .grid {
   display: grid;
   gap: var(--s-4);
 }
 .grid.cols {
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(212px, 1fr));
+}
+.grid.cards {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
 }
 .grid.form {
   grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
   gap: var(--s-4);
+}
+.grid.split {
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .grid.split {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .section-title {
@@ -233,12 +565,14 @@
   content: "";
   flex: 1;
   height: 1px;
-  background: linear-gradient(90deg, var(--c-border), transparent);
+  background: linear-gradient(90deg, var(--c-border-strong), transparent);
 }
 
-/* --- Mobile drawer ----------------------------------------------------- */
+/* --- Mobile drawer ------------------------------------------------------ */
 
-.menu-btn {
+/* Scoped to the top bar so it outranks the .btn display rule in
+   components.css, which is loaded after this sheet. */
+.topbar .menu-btn {
   display: none;
 }
 
@@ -246,46 +580,113 @@
   position: fixed;
   inset: 0;
   background: var(--c-overlay);
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
   z-index: var(--z-overlay);
   animation: fade-in var(--dur-2) var(--ease-out);
 }
 
-@media (max-width: 900px) {
-  .shell {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "topbar"
-      "content";
+@media (max-width: 960px) {
+  .shell,
+  .shell[data-rail="true"] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .menu-btn {
+  .topbar .menu-btn {
     display: inline-flex;
   }
 
   .sidebar {
     position: fixed;
-    top: var(--h-topbar);
+    top: 0;
     left: 0;
-    width: min(286px, 84vw);
+    width: min(292px, 86vw);
     box-shadow: var(--sh-3);
-    transform: translateX(-102%);
+    transform: translateX(-104%);
     transition: transform var(--dur-3) var(--ease-out);
     z-index: var(--z-overlay);
   }
   .sidebar.open {
     transform: none;
   }
+  .rail-toggle {
+    display: none;
+  }
 
   .content {
-    padding: var(--s-4);
+    padding: var(--s-4) var(--s-4) var(--s-8);
   }
   .content.flush {
     height: auto;
     overflow: visible;
   }
+  .palette-trigger .label,
+  .topbar .crumbs .sep,
+  .topbar .crumbs a {
+    display: none;
+  }
+}
 
-  .logo-text {
+.topbar .hint {
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 680px) {
+  .topbar .hint,
+  .topbar .badge,
+  /* At this width the trigger is a search icon, and the shortcut it names is
+     not reachable on the devices that get here anyway. */
+  .palette-trigger .kbd {
+    display: none;
+  }
+  .palette-trigger {
+    padding: 0 var(--s-3);
+  }
+  .page-head {
+    flex-wrap: wrap;
+  }
+  .page-head .actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+/* Who is at the keyboard. A tenant key is shared, so the console asks once. */
+.agent-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 var(--s-3);
+  border: 1px dashed var(--c-border-strong);
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-text-2);
+  font-size: var(--t-sm);
+  font-weight: 620;
+  cursor: pointer;
+  max-width: 180px;
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+}
+.agent-chip .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-chip:hover {
+  border-color: var(--c-brand);
+  color: var(--c-text);
+}
+/* Until a name is set, the chip is a prompt rather than a label. */
+.agent-chip[data-unset="true"] {
+  border-color: var(--c-warn);
+  color: var(--c-warn);
+}
+@media (max-width: 960px) {
+  .agent-chip .label {
     display: none;
   }
 }

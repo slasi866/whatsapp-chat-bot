@@ -7,18 +7,8 @@ import { pageHead } from '../components/shell.js';
 import { dataTable } from '../components/table.js';
 import { emptyState, skeletonTable } from '../components/feedback.js';
 import { fmtDateTime, fmtNumber } from '../core/format.js';
-import {
-  badge,
-  button,
-  card,
-  cardBody,
-  cardHead,
-  field,
-  input,
-  notice,
-  setLoading,
-  textarea,
-} from '../components/ui.js';
+import { bindDraft } from '../core/draft.js';
+import { badge, button, card, cardBody, cardHead, field, input, notice, searchInput, setLoading, textarea } from '../components/ui.js';
 
 const COLUMNS = [
   { label: 'Judul', wrap: true },
@@ -31,9 +21,37 @@ export function skeleton() {
   return h('div', {}, pageHead('Knowledge base', 'Memuat...'), skeletonTable(5, 4));
 }
 
-export async function render() {
+export async function render({ isCurrent = () => true } = {}) {
   const tenantId = store.tenantId;
-  const { documents } = await endpoints.listDocuments(tenantId);
+  const initial = await endpoints.listDocuments(tenantId, { limit: 50 });
+  if (!isCurrent()) return h('div');
+  let documents = initial.documents;
+  let nextOffset = initial.next_offset;
+  let hasMore = initial.has_more;
+  const editingInput = h('input', { id: 'd-editing-id', type: 'hidden', value: '' });
+  /** Client-side filter: the list is already loaded, so this is instant. */
+  let filterText = '';
+  const filterInput = searchInput({
+    placeholder: 'Cari judul dokumen...',
+    onInput: (event) => {
+      filterText = event.target.value.trim().toLowerCase();
+      drawTable(documents);
+    },
+  });
+  let draft;
+  const more = button({ label: 'Muat lebih banyak dokumen', onClick: async () => {
+    setLoading(more, true);
+    try { const data = await endpoints.listDocuments(tenantId, { limit: 50, offset: nextOffset });
+      documents.push(...data.documents); nextOffset = data.next_offset; hasMore = data.has_more;
+      more.hidden = !hasMore; drawTable(documents); countHeading.textContent = `${documents.length} dari ${data.total} dokumen dimuat`;
+    } catch (error) { toast(error.message, 'error'); } finally { setLoading(more, false); }
+  } });
+  more.hidden = !hasMore;
+  async function refresh() {
+    const data = await endpoints.listDocuments(tenantId, { limit: 50 });
+    documents = data.documents; nextOffset = data.next_offset; hasMore = data.has_more;
+    more.hidden = !hasMore; drawTable(documents); countHeading.textContent = `${documents.length} dari ${data.total} dokumen dimuat`;
+  }
 
   // --- Add document ------------------------------------------------------
 
@@ -61,16 +79,35 @@ export async function render() {
         addError.replaceChildren();
         setLoading(addButton, true);
         try {
-          const result = await endpoints.createDocument(tenantId, {
+          const body = {
             title: titleInput.value,
             content: contentInput.value,
-          });
+          };
+          const result = editingInput.value ? await endpoints.updateDocument(tenantId, editingInput.value, body) : await endpoints.createDocument(tenantId, body);
+          draft.clear(); editingInput.value = ''; addButton.querySelector('.btn-label').textContent = 'Simpan dan indeks';
           toast(
             result.deduplicated
               ? 'Dokumen identik sudah ada, tidak diindeks ulang.'
-              : `Terindeks menjadi ${result.chunkCount} chunk.`,
+              : `Dokumen tersimpan; status ${result.status}.`,
             'success',
           );
+
+          // Two documents with the same text compete for every question, and
+          // one very long document crowds out the short, sharp passages.
+          const warnings = [];
+          if (result.duplicateOf) {
+            warnings.push(
+              `Isi dokumen ini sama persis dengan "${result.duplicateOf.title}". Keduanya akan bersaing di pencarian; hapus salah satu bila tidak sengaja.`,
+            );
+          }
+          if (result.oversized) {
+            warnings.push(
+              'Dokumen ini sangat panjang. Pecah per topik (harga, pengiriman, garansi) supaya bot mengambil passage yang paling relevan.',
+            );
+          }
+          if (warnings.length) {
+            addError.replaceChildren(...warnings.map((message) => notice(message, 'warn')));
+          }
 
           // The index is eventually consistent, so say so instead of letting
           // the client test retrieval, see nothing, and assume it failed.
@@ -89,9 +126,7 @@ export async function render() {
           titleInput.focus();
 
           // Refresh the table in place rather than reloading the page.
-          const refreshed = await endpoints.listDocuments(tenantId);
-          drawTable(refreshed.documents);
-          countHeading.textContent = `${refreshed.documents.length} dokumen terindeks`;
+          await refresh();
           setLoading(addButton, false);
         } catch (error) {
           addError.replaceChildren(notice(error.message, 'danger'));
@@ -103,6 +138,7 @@ export async function render() {
       h(
         'div',
         { class: 'col', style: { gap: '16px' } },
+        editingInput,
         field({ label: 'Judul', id: 'd-title', control: titleInput }),
         h(
           'div',
@@ -124,6 +160,9 @@ export async function render() {
       ),
     ),
   );
+  draft = bindDraft(addForm, `knowledge.${tenantId}`);
+  if (editingInput.value) addButton.querySelector('.btn-label').textContent = 'Simpan versi pengganti';
+  counter.textContent = `${fmtNumber(contentInput.value.length)} karakter`;
 
   // --- Retrieval preview -------------------------------------------------
 
@@ -195,9 +234,13 @@ export async function render() {
   // --- Document table ----------------------------------------------------
 
   const tableSlot = h('div', {});
-  const countHeading = h('h2', { text: `${documents.length} dokumen terindeks` });
+  const countHeading = h('h2', { text: `${documents.length} dari ${initial.total ?? documents.length} dokumen dimuat` });
 
   function drawTable(rows) {
+    const visible = filterText
+      ? rows.filter((row) => String(row.title ?? '').toLowerCase().includes(filterText))
+      : rows;
+    rows = visible;
     if (rows.length === 0) {
       mount(
         tableSlot,
@@ -241,8 +284,29 @@ export async function render() {
           },
           document_.title,
         ),
-        fmtNumber(document_.chunk_count),
+        h('div', {}, fmtNumber(document_.chunk_count), badge(document_.status ?? 'ready', document_.status === 'failed' ? 'warn' : null),
+          h('div', {
+            class: 'hint',
+            text: [`v${document_.version ?? 1}`, document_.error].filter(Boolean).join(' · '),
+          })),
         h('span', { class: 't-sm muted', text: fmtDateTime(document_.created_at) }),
+        h('div', { class: 'row wrap' },
+        document_.status === 'ready' && button({ label: 'Edit', size: 'sm', onClick: async () => {
+          try { const { document: full } = await endpoints.getDocument(tenantId, document_.id);
+            editingInput.value = document_.id; titleInput.value = full.title; contentInput.value = full.content;
+            titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+            addButton.querySelector('.btn-label').textContent = 'Simpan versi pengganti';
+            titleInput.focus(); addError.replaceChildren(notice('Versi lama tetap aktif sampai pengganti selesai diindeks.', 'info'));
+          } catch (error) { toast(error.message, 'error'); }
+        } }),
+        document_.status === 'failed' && button({ label: 'Indeks ulang', size: 'sm', onClick: async () => {
+          try { await endpoints.retryDocument(tenantId, document_.id); await refresh(); } catch (error) { toast(error.message, 'error'); }
+        } }),
+        button({ label: 'Versi', size: 'sm', onClick: async () => {
+          try { const data = await endpoints.documentVersions(tenantId, document_.id); await infoDialog({ title: 'Riwayat versi', wide: true,
+            content: h('div', { class: 'col' }, data.versions.map((v) => h('section', {}, h('strong', { text: `v${v.version} · ${v.status}` }), h('p', { text: v.content })))) });
+          } catch (error) { toast(error.message, 'error'); }
+        } }),
         button({
           iconName: 'trash',
           size: 'sm',
@@ -259,14 +323,12 @@ export async function render() {
             try {
               await endpoints.deleteDocument(tenantId, document_.id);
               toast('Dokumen dihapus.', 'success');
-              const remaining = rows.filter((item) => item.id !== document_.id);
-              drawTable(remaining);
-              countHeading.textContent = `${remaining.length} dokumen terindeks`;
+              await refresh();
             } catch (error) {
               toast(error.message, 'error');
             }
           },
-        }),
+        })),
       ]),
     );
   }
@@ -278,7 +340,7 @@ export async function render() {
     {},
     pageHead(
       'Knowledge base',
-      'Sumber jawaban bot. Bot dilarang menjawab di luar isi dokumen ini.',
+      'Sumber referensi bot. Periksa akurasi dokumen dan uji jawaban sebelum menerima customer.',
     ),
     h(
       'div',
@@ -300,7 +362,9 @@ export async function render() {
         ),
       ),
     ),
-    h('div', { class: 'section-title' }, countHeading),
+    h('div', { class: 'section-title' }, countHeading, h('div', { style: { minWidth: '240px' } }, filterInput)),
     tableSlot,
+    more,
+    button({ label: 'Perbarui status indexing', onClick: () => refresh().catch((error) => toast(error.message, 'error')) }),
   );
 }

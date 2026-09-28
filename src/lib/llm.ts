@@ -34,6 +34,12 @@ export interface ToolDefinition {
   function: { name: string; description: string; parameters: Record<string, unknown> };
 }
 
+/** Per-call overrides; customer service keeps the steady defaults. */
+export interface CompletionTuning {
+  temperature?: number;
+  maxTokens?: number;
+}
+
 export interface CompletionResult {
   text: string;
   toolCalls: ToolCall[];
@@ -126,12 +132,13 @@ async function completeOpenAi(
   config: LlmConfig,
   messages: ChatMessage[],
   tools: ToolDefinition[] | null,
+  tuning: CompletionTuning = {},
 ): Promise<CompletionResult> {
   const body: Record<string, unknown> = {
     model: config.model,
     messages,
-    max_tokens: MAX_OUTPUT_TOKENS,
-    temperature: TEMPERATURE,
+    max_tokens: tuning.maxTokens ?? MAX_OUTPUT_TOKENS,
+    temperature: tuning.temperature ?? TEMPERATURE,
     stream: false,
   };
   if (tools) {
@@ -235,14 +242,16 @@ async function completeAnthropic(
   config: LlmConfig,
   messages: ChatMessage[],
   tools: ToolDefinition[] | null,
+  tuning: CompletionTuning = {},
 ): Promise<CompletionResult> {
   const { system, messages: converted } = toAnthropic(messages);
 
   const body: Record<string, unknown> = {
     model: config.model,
-    max_tokens: MAX_OUTPUT_TOKENS,
+    max_tokens: tuning.maxTokens ?? MAX_OUTPUT_TOKENS,
     messages: converted,
   };
+  if (tuning.temperature !== undefined) body.temperature = tuning.temperature;
   if (system) body.system = system;
   if (tools) {
     body.tools = tools.map((tool) => ({
@@ -303,11 +312,12 @@ export async function complete(
   config: LlmConfig,
   messages: ChatMessage[],
   useTools: boolean,
+  tuning: CompletionTuning = {},
 ): Promise<CompletionResult> {
   const run = (tools: ToolDefinition[] | null) =>
     config.wire === 'anthropic'
-      ? completeAnthropic(config, messages, tools)
-      : completeOpenAi(config, messages, tools);
+      ? completeAnthropic(config, messages, tools, tuning)
+      : completeOpenAi(config, messages, tools, tuning);
 
   try {
     return await run(useTools ? TOOLS : null);

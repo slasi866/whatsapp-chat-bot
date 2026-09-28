@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kebijakan Privasi & Ketentuan Layanan · Sapa AI</title>
+    <meta
+      name="description"
+      content="Kebijakan privasi dan ketentuan layanan Sapa AI, chatbot WhatsApp untuk company."
+    />
+    <link rel="icon" href="/favicon.svg" />
+    <style>
+      :root {
+        --bg: #f7f8fb;
+        --surface: #ffffff;
+        --text: #16181d;
+        --muted: #5b6474;
+        --line: #e4e7ee;
+        --brand: #0d9276;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0f1a;
+          --surface: #131a2b;
+          --text: #eef2ff;
+          --muted: #9aa7c7;
+          --line: #26304a;
+          --brand: #34d3aa;
+        }
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.7 -apple-system, "Segoe UI", Roboto, system-ui, sans-serif;
+      }
+      .wrap { max-width: 760px; margin: 0 auto; padding: 40px 16px 72px; }
+      header { border-bottom: 1px solid var(--line); padding-bottom: 20px; margin-bottom: 28px; }
+      h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.02em; }
+      h2 { font-size: 19px; margin: 34px 0 8px; letter-spacing: -0.01em; }
+      h3 { font-size: 16px; margin: 20px 0 6px; }
+      p, li { color: var(--text); }
+      .muted { color: var(--muted); }
+      a { color: var(--brand); }
+      nav { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 12px; font-size: 14px; }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 18px 20px;
+        margin: 22px 0;
+      }
+      ul { padding-left: 20px; }
+      footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid var(--line); font-size: 14px; }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <h1>Kebijakan Privasi &amp; Ketentuan Layanan</h1>
+        <p class="muted">Sapa AI — chatbot WhatsApp untuk company. Berlaku sejak 25 September 2026.</p>
+        <nav>
+          <a href="#privasi">Kebijakan Privasi</a>
+          <a href="#ketentuan">Ketentuan Layanan</a>
+          <a href="#hapus-data">Penghapusan Data</a>
+          <a href="/">Beranda</a>
+        </nav>
+      </header>
+
+      <h2 id="privasi">Kebijakan Privasi</h2>
+      <p>
+        Sapa AI adalah layanan chatbot yang menjawab pesan WhatsApp atas nama perusahaan yang berlangganan
+        (selanjutnya disebut “Klien”). Halaman ini menjelaskan data apa yang kami proses, untuk apa, berapa lama
+        disimpan, dan bagaimana cara menghapusnya.
+      </p>
+
+      <h3>Data yang kami proses</h3>
+      <ul>
+        <li><strong>Isi pesan WhatsApp</strong> antara pelanggan dan Klien, beserta nomor WhatsApp pengirim dan nama profil yang ditampilkan WhatsApp.</li>
+        <li><strong>Dokumen pengetahuan</strong> yang diunggah Klien, misalnya daftar layanan, harga, dan jam operasional.</li>
+        <li><strong>Data konfigurasi Klien</strong>, termasuk nama perusahaan, nomor WhatsApp bisnis, dan kredensial integrasi.</li>
+        <li><strong>Catatan teknis</strong> seperti jumlah pesan, waktu proses, dan catatan kegagalan, untuk penagihan dan perbaikan masalah.</li>
+      </ul>
+
+      <h3>Tujuan pemrosesan</h3>
+      <ul>
+        <li>Menghasilkan balasan otomatis atas pesan pelanggan.</li>
+        <li>Meneruskan percakapan ke petugas manusia milik Klien bila diperlukan.</li>
+        <li>Menyediakan riwayat percakapan, catatan prospek, dan laporan pemakaian kepada Klien.</li>
+        <li>Menjaga keamanan layanan dan mencegah penyalahgunaan.</li>
+      </ul>
+
+      <h3>Dasar dan pembatasan</h3>
+      <p>
+        Kami memproses data sebagai penyedia layanan atas instruksi Klien. Kami <strong>tidak</strong> menjual data,
+        <strong>tidak</strong> menggunakannya untuk iklan, dan <strong>tidak</strong> menggunakan isi percakapan untuk
+        melatih model AI.
+      </p>
+
+      <h3>Pihak ketiga yang kami gunakan</h3>
+      <ul>
+        <li><strong>Meta Platforms</strong> — WhatsApp Business Cloud API, sebagai jalur pengiriman dan penerimaan pesan.</li>
+        <li><strong>Cloudflare</strong> — komputasi, basis data, dan penyimpanan.</li>
+        <li><strong>Penyedia model AI</strong> (antara lain DeepSeek, OpenAI, Anthropic, atau endpoint yang dipilih Klien) — untuk menyusun balasan. Isi pesan dikirim ke penyedia yang dipilih hanya untuk keperluan tersebut.</li>
+        <li><strong>Layanan pencarian web</strong> — hanya bila fitur riset diaktifkan pada mode konsultasi.</li>
+      </ul>
+
+      <h3>Keamanan</h3>
+      <p>
+        Seluruh lalu lintas berjalan lewat HTTPS. Kredensial sensitif, termasuk access token WhatsApp, App Secret, dan
+        API key model, disimpan dalam keadaan terenkripsi dan tidak pernah ditampilkan kembali setelah disimpan. Setiap
+        webhook dari Meta diverifikasi tanda tangannya sebelum diproses. Akses setiap Klien dibatasi hanya pada datanya
+        sendiri.
+      </p>
+
+      <h3>Masa simpan</h3>
+      <p>
+        Percakapan dan dokumen disimpan selama Klien berlangganan, dan dihapus dalam 30 hari setelah layanan berakhir
+        atau setelah permintaan penghapusan disetujui. Catatan teknis agregat yang tidak mengidentifikasi individu dapat
+        disimpan lebih lama untuk keperluan penagihan.
+      </p>
+
+      <h3 id="hapus-data">Hak dan penghapusan data</h3>
+      <p>
+        Pelanggan akhir dapat meminta akses atau penghapusan datanya melalui Klien yang mengelola nomor WhatsApp
+        tersebut, atau langsung kepada kami. Klien dapat menghapus dokumen dan percakapan kapan saja dari konsol, dan
+        dapat meminta penghapusan seluruh data perusahaannya.
+      </p>
+      <div class="card">
+        <p style="margin: 0">
+          <strong>Permintaan penghapusan data.</strong> Kirim email ke
+          <a href="mailto:halo@toohumid.com">halo@toohumid.com</a> dengan subjek “Penghapusan Data”, sertakan nomor
+          WhatsApp terkait. Permintaan diproses dalam 30 hari kalender, dan konfirmasi dikirim setelah selesai.
+        </p>
+      </div>
+
+      <h2 id="ketentuan">Ketentuan Layanan</h2>
+      <ul>
+        <li>Layanan disediakan untuk keperluan bisnis Klien, sesuai paket dan kuota pesan yang berlaku.</li>
+        <li>Klien bertanggung jawab atas kebenaran informasi yang diunggah dan atas kepatuhan terhadap
+          <a href="https://www.whatsapp.com/legal/business-policy/" rel="noopener">Kebijakan Bisnis WhatsApp</a> serta peraturan yang berlaku.</li>
+        <li>Klien wajib memiliki hak atas nomor WhatsApp yang dihubungkan, dan tidak menggunakan layanan untuk spam,
+          penipuan, atau konten yang melanggar hukum.</li>
+        <li>Balasan disusun oleh model AI berdasarkan dokumen Klien. Untuk pertanyaan yang tidak tercakup, bot
+          menyerahkan percakapan kepada petugas manusia alih-alih menebak.</li>
+        <li>Kami dapat menangguhkan layanan bila terjadi penyalahgunaan, tunggakan pembayaran, atau permintaan resmi
+          dari Meta maupun otoritas berwenang.</li>
+        <li>Perubahan ketentuan akan diberitahukan melalui konsol atau email sebelum berlaku.</li>
+      </ul>
+
+      <h2>Kontak</h2>
+      <p>
+        Pertanyaan mengenai privasi atau ketentuan layanan dapat dikirim ke
+        <a href="mailto:halo@toohumid.com">halo@toohumid.com</a>.
+      </p>
+
+      <footer class="muted">
+        Sapa AI · dokumen ini juga berfungsi sebagai URL Kebijakan Privasi dan Ketentuan Layanan yang diminta Meta
+        untuk aplikasi WhatsApp Business.
+      </footer>
+    </div>
+  </body>
+</html>

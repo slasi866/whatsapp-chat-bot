@@ -11,18 +11,19 @@
 .login-pitch {
   position: relative;
   padding: var(--s-8);
-  background: #06231d;
+  background: #041b18;
   color: #eafff8;
   display: flex;
   flex-direction: column;
-  gap: var(--s-7);
+  gap: var(--s-6);
   justify-content: center;
   overflow: hidden;
   isolation: isolate;
 }
 
-/* Two slow drifting colour fields. This is the only purely decorative motion
-   in the product, and it sits on the one screen with nothing to read yet. */
+/* Two slow drifting colour fields plus a faint grid. This is the only purely
+   decorative motion in the product, and it sits on the one screen with
+   nothing to read yet. */
 .login-pitch::before,
 .login-pitch::after {
   content: "";
@@ -30,53 +31,96 @@
   border-radius: 50%;
   filter: blur(90px);
   z-index: -1;
-  opacity: 0.55;
+  opacity: 0.6;
 }
 .login-pitch::before {
-  width: 62%;
+  width: 64%;
   aspect-ratio: 1;
-  top: -14%;
-  left: -12%;
-  background: #0d9276;
+  top: -16%;
+  left: -14%;
+  background: #00d68f;
   animation: aurora 17s var(--ease-in-out) infinite;
 }
 .login-pitch::after {
-  width: 54%;
+  width: 58%;
   aspect-ratio: 1;
-  bottom: -18%;
-  right: -10%;
-  background: #0b8ba3;
+  bottom: -20%;
+  right: -12%;
+  background: #4f7cff;
   animation: aurora 23s var(--ease-in-out) infinite reverse;
 }
 
 .login-pitch h1 {
-  font-size: clamp(30px, 3.6vw, 46px);
+  font-size: clamp(30px, 3.5vw, 44px);
   line-height: 1.06;
   letter-spacing: var(--track-display);
-  font-weight: 620;
+  font-weight: 640;
   max-width: 19ch;
   text-wrap: balance;
 }
 .login-pitch .lede {
   font-size: var(--t-lg);
-  opacity: 0.82;
+  opacity: 0.8;
   max-width: 42ch;
 }
-.login-pitch .logo-mark {
-  width: 40px;
-  height: 40px;
-  flex-basis: 40px;
-  background: rgba(255, 255, 255, 0.14);
-  color: #eafff8;
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: none;
+.login-pitch .brand-mark {
+  box-shadow: 0 8px 26px rgba(0, 214, 143, 0.32);
+}
+
+/* Illustrative WhatsApp thread, typed in a loop by login.js. */
+.login-demo {
+  width: min(360px, 100%);
+  padding: var(--s-3);
+  border-radius: var(--r-lg);
+  background: rgba(255, 255, 255, 0.055);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.32);
+  animation: lift-in var(--dur-5) var(--ease-out) both;
+  animation-delay: 160ms;
+}
+.login-demo-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding-bottom: var(--s-3);
+  margin-bottom: var(--s-3);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+.login-demo-head .avatar {
+  color: #04231c;
+}
+.login-demo-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  min-height: 132px;
+}
+.login-bubble {
+  max-width: 84%;
+  padding: 7px 11px;
+  border-radius: 13px;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  animation: bubble-in var(--dur-3) var(--ease-spring) both;
+}
+.login-bubble--in {
+  align-self: flex-start;
+  background: rgba(255, 255, 255, 0.1);
+  border-bottom-left-radius: 4px;
+}
+.login-bubble--out {
+  align-self: flex-end;
+  background: linear-gradient(135deg, rgba(0, 214, 143, 0.9), rgba(0, 179, 199, 0.85));
+  color: #042a22;
+  font-weight: 560;
+  border-bottom-right-radius: 4px;
 }
 
 .login-points {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
   list-style: none;
   padding: 0;
 }
@@ -91,6 +135,13 @@
   backdrop-filter: blur(6px);
   animation: slide-in-left var(--dur-4) var(--ease-out) both;
   animation-delay: calc(var(--i, 0) * 90ms + 120ms);
+  transition:
+    transform var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
+}
+.login-points li:hover {
+  transform: translateX(4px);
+  border-color: rgba(0, 214, 143, 0.4);
 }
 .login-points .icon {
   flex: 0 0 16px;
@@ -103,11 +154,12 @@
   place-items: center;
   padding: var(--s-6);
   background: var(--c-bg);
+  background-image: var(--g-canvas);
 }
 
 .login-card {
   width: 100%;
-  max-width: 396px;
+  max-width: 400px;
   animation: pop-in var(--dur-4) var(--ease-spring) both;
 }
 .login-card .card {
@@ -368,10 +420,27 @@
   overflow-y: auto;
 }
 .composer-hint {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
   padding: 0 var(--s-3) var(--s-3);
   background: var(--c-surface);
   font-size: var(--t-xs);
   color: var(--c-text-3);
+}
+/* Character budget for the reply. It only raises its voice once the message
+   would arrive as more than one notification on the customer's phone. */
+.composer-count {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.composer-count[data-state="near"] {
+  color: var(--c-warn);
+}
+.composer-count[data-state="warn"] {
+  color: var(--c-danger);
+  font-weight: 700;
 }
 
 .chat-blocked {
@@ -384,7 +453,9 @@
 @media (max-width: 900px) {
   .inbox {
     grid-template-columns: 1fr;
-    height: auto;
+    grid-template-rows: minmax(100px, 26vh) minmax(0, 1fr);
+    height: calc(100dvh - 64px);
+    overflow: hidden;
   }
   .conv-pane {
     border-right: 0;
@@ -392,8 +463,14 @@
     max-height: 320px;
   }
   .chat {
-    min-height: 70vh;
+    min-height: 0;
+    min-width: 0;
   }
+  .chat-head { flex-wrap: wrap; gap: 6px; padding: 8px; }
+  .chat-head .row.push { flex-wrap: wrap; }
+  .chat-scroll { min-width: 0; overflow-wrap: anywhere; }
+  .composer { min-width: 0; }
+  .composer textarea { min-width: 0; }
 }
 
 /* --- Knowledge base ---------------------------------------------------- */
@@ -421,4 +498,44 @@
   max-height: 180px;
   overflow-y: auto;
   line-height: 1.6;
+}
+
+/* The brand lockup on the pitch panel doubles as the way back to the site. */
+.login-home {
+  text-decoration: none;
+  color: inherit;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.login-home:hover {
+  opacity: 0.85;
+  text-decoration: none;
+}
+
+/* Escape hatches under the form: a visitor who has no key still has somewhere
+   to go, which the login screen previously did not offer at all. */
+.login-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  margin-top: var(--s-5);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.login-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--c-text-2);
+  padding: 4px 8px;
+  border-radius: var(--r-sm);
+  transition:
+    color var(--dur-2) var(--ease-out),
+    background var(--dur-2) var(--ease-out);
+}
+.login-links a:hover {
+  color: var(--c-brand);
+  background: var(--c-surface-2);
+  opacity: 1;
+  text-decoration: none;
 }

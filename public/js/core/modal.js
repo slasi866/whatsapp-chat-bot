@@ -8,7 +8,7 @@ import { button } from '../components/ui.js';
  * Focus is trapped while open and returned to the trigger on close, and Escape
  * always resolves to a cancel.
  */
-function openDialog({ title, description, content, actions, wide }) {
+function openDialog({ title, description, content, actions, wide, persistent = false }) {
   const previouslyFocused = document.activeElement;
 
   return new Promise((resolve) => {
@@ -42,7 +42,7 @@ function openDialog({ title, description, content, actions, wide }) {
       {
         class: 'modal-scrim',
         onClick: (event) => {
-          if (event.target === scrim) close(null);
+          if (!persistent && event.target === scrim) close(null);
         },
       },
       dialog,
@@ -51,6 +51,7 @@ function openDialog({ title, description, content, actions, wide }) {
     function onKeydown(event) {
       if (event.key === 'Escape') {
         event.preventDefault();
+        if (persistent) return;
         close(null);
         return;
       }
@@ -105,13 +106,70 @@ export function confirmDialog({
   });
 }
 
+/**
+ * Confirmation that cannot be given by reflex: the caller names a phrase, and
+ * the action stays disabled until it has been typed back exactly. Reserved for
+ * things that destroy a paying client's data.
+ *
+ * Resolves true only when the phrase matched and the action was taken.
+ */
+export function typeToConfirmDialog({
+  title,
+  description,
+  phrase,
+  hint = 'Ketik untuk mengonfirmasi',
+  confirmLabel = 'Hapus permanen',
+  cancelLabel = 'Batal',
+}) {
+  const field = h('input', {
+    class: 'input',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: false,
+    placeholder: phrase,
+    'aria-label': hint,
+    dataset: { autofocus: 'true' },
+  });
+
+  return openDialog({
+    title,
+    description,
+    content: h(
+      'div',
+      { class: 'col', style: { gap: '6px' } },
+      h('label', { class: 't-sm strong', text: `${hint}: ${phrase}` }),
+      field,
+    ),
+    actions: (close) => {
+      const confirm = button({
+        label: confirmLabel,
+        variant: 'danger',
+        disabled: true,
+        onClick: () => close(field.value.trim() === phrase),
+      });
+      field.addEventListener('input', () => {
+        confirm.disabled = field.value.trim() !== phrase;
+      });
+      // Enter is the natural finish once the phrase is right.
+      field.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && field.value.trim() === phrase) {
+          event.preventDefault();
+          close(true);
+        }
+      });
+      return [button({ label: cancelLabel, variant: 'ghost', onClick: () => close(false) }), confirm];
+    },
+  });
+}
+
 /** Informational dialog with a single dismiss action. */
-export function infoDialog({ title, description, content, closeLabel = 'Tutup', wide = false }) {
+export function infoDialog({ title, description, content, closeLabel = 'Tutup', wide = false, persistent = false }) {
   return openDialog({
     title,
     description,
     content,
     wide,
+    persistent,
     actions: (close) => [
       button({ label: closeLabel, variant: 'primary', autofocus: true, onClick: () => close(true) }),
     ],
