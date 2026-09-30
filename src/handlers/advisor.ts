@@ -6,9 +6,9 @@ import {
 } from '../lib/advisor';
 import { appendMessage, reloadConversation } from '../lib/conversations';
 import { complete } from '../lib/llm';
-import { getTenantToken } from '../lib/tenants';
+import { whatsappClientFor } from '../lib/channel';
 import { recordTokens } from '../lib/usage';
-import { createWhatsAppClient, type WhatsAppClient } from '../lib/whatsapp';
+import type { WhatsAppClient } from '../lib/whatsapp';
 import { errorText, recordEvent } from '../lib/operations';
 import { nowSeconds } from '../lib/ids';
 
@@ -40,8 +40,7 @@ interface PendingOutput {
  * claimed quota; this owns everything from the answer to the dispatch.
  */
 export async function handleAdvisor(env: Env, tenant: Tenant, conversation: Conversation, job: InboundJob): Promise<'done' | 'failed'> {
-  const token = await getTenantToken(env, tenant);
-  const wa = createWhatsAppClient(env, tenant.wa_phone_number_id as string, token);
+  const wa = await whatsappClientFor(env, tenant);
   try {
     return await runTurn(env, tenant, conversation, job, wa);
   } finally {

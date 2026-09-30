@@ -9,6 +9,7 @@ import { dataTable } from '../components/table.js';
 import { badge, button, kvList, notice, setLoading } from '../components/ui.js';
 import { toast as notify } from '../core/toast.js';
 import { confirmDialog, infoDialog } from '../core/modal.js';
+import { openClientAccess } from '../components/client-access.js';
 import { toast } from '../core/toast.js';
 import { emptyCard, skeletonCards, skeletonTable } from '../components/feedback.js';
 import { tenantPath } from '../core/router.js';
@@ -399,7 +400,17 @@ export async function render({ isCurrent = () => true } = {}) {
         setupBadge(tenant.id),
         badge(tenant.status, tenant.status === 'active' ? 'success' : null),
         fmtDateTime(tenant.created_at),
-        h('a', { class: 'btn btn--sm', href: tenantPath(tenant.id, 'inbox'), text: 'Buka' }),
+        h(
+          'div',
+          { class: 'row', style: { gap: '6px' } },
+          button({
+            label: 'Akses client',
+            size: 'sm',
+            iconName: 'key',
+            onClick: () => openClientAccess(tenant),
+          }),
+          h('a', { class: 'btn btn--sm', href: tenantPath(tenant.id, 'inbox'), text: 'Buka' }),
+        ),
       ]);
     },
   });

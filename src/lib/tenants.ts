@@ -151,11 +151,13 @@ export async function resolveLlmConfig(env: Env, tenant: Tenant): Promise<LlmCon
 /** Strips secret columns before a tenant object crosses the API boundary. */
 export function publicTenant(
   tenant: Tenant,
-): Omit<Tenant, 'wa_token_enc' | 'api_key_hash' | 'llm_key_enc' | 'wa_app_secret_enc'>
-  & { llm_key_set: boolean; wa_token_set: boolean; wa_app_secret_set: boolean; quota_custom: boolean } {
-  const { wa_token_enc: _token, api_key_hash: _key, llm_key_enc: llmKey, wa_app_secret_enc: appSecret, ...rest } = tenant;
+): Omit<Tenant, 'wa_token_enc' | 'api_key_hash' | 'llm_key_enc' | 'wa_app_secret_enc' | 'waha_key_enc' | 'fonnte_token_enc'>
+  & { llm_key_set: boolean; wa_token_set: boolean; wa_app_secret_set: boolean; waha_key_set: boolean; fonnte_token_set: boolean; quota_custom: boolean } {
+  const { wa_token_enc: _token, api_key_hash: _key, llm_key_enc: llmKey, wa_app_secret_enc: appSecret,
+    waha_key_enc: wahaKey, fonnte_token_enc: fonnteKey, ...rest } = tenant;
   // The key itself never leaves, but the console needs to know one is stored.
   const planDefaults: Record<string, number> = { trial: 100, starter: 1000, growth: 5000, scale: 25000 };
   return { ...rest, llm_key_set: Boolean(llmKey), wa_token_set: Boolean(_token), wa_app_secret_set: Boolean(appSecret),
+    waha_key_set: Boolean(wahaKey), fonnte_token_set: Boolean(fonnteKey),
     quota_custom: planDefaults[tenant.plan] !== tenant.monthly_quota };
 }

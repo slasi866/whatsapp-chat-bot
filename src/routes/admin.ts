@@ -182,6 +182,12 @@ function validateTenantFields(
     return 'objective harus penjualan atau layanan';
   }
 
+  if ('channel' in body && !['cloud', 'waha', 'fonnte'].includes(String(body.channel))) {
+    return 'channel harus cloud, waha, atau fonnte';
+  }
+  if (str(body.waha_base_url) && !/^https?:\/\/[^\s]+$/.test(str(body.waha_base_url) as string)) {
+    return 'waha_base_url harus URL http atau https';
+  }
   if ('bot_mode' in body && body.bot_mode !== 'knowledge' && body.bot_mode !== 'advisor') {
     return 'bot_mode harus knowledge atau advisor';
   }
@@ -390,6 +396,9 @@ const EDITABLE = [
   'llm_base_url',
   'objective',
   'bot_mode',
+  'channel',
+  'waha_base_url',
+  'waha_session',
   'escalation_template',
   'escalation_template_language',
 ] as const;
@@ -445,6 +454,23 @@ admin.patch('/tenants/:tenantId', requireTenantAccess, async (c) => {
   if (str(body.wa_access_token)) {
     sets.push('wa_token_enc = ?');
     values.push(await encryptSecret(str(body.wa_access_token) as string, c.env.ENCRYPTION_KEY));
+  }
+  // WAHA needs its own key, and an unguessable path token for its webhook,
+  // since WAHA signs nothing. The token is minted the first time the channel
+  // is switched on and then left alone, so the URL a client pasted keeps working.
+  if ('waha_api_key' in body) {
+    const supplied = str(body.waha_api_key);
+    sets.push('waha_key_enc = ?');
+    values.push(supplied ? await encryptSecret(supplied, c.env.ENCRYPTION_KEY) : null);
+  }
+  if ('fonnte_token' in body) {
+    const supplied = str(body.fonnte_token);
+    sets.push('fonnte_token_enc = ?');
+    values.push(supplied ? await encryptSecret(supplied, c.env.ENCRYPTION_KEY) : null);
+  }
+  if (['waha', 'fonnte'].includes(str(body.channel) ?? '') && !tenant.waha_hook_token) {
+    sets.push('waha_hook_token = ?');
+    values.push(crypto.randomUUID().replace(/-/g, ''));
   }
   // Only needed when the number lives in the client's own Meta app; an empty
   // string clears it and sends the tenant back to the platform App Secret.

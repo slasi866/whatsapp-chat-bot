@@ -53,6 +53,13 @@ export interface Tenant {
   wa_token_enc: string | null;
   /** App Secret of the Meta app that owns this number, when it is not ours. */
   wa_app_secret_enc: string | null;
+  /** Which transport reaches WhatsApp: the official Cloud API, or a WAHA session. */
+  channel: 'cloud' | 'waha' | 'fonnte';
+  waha_base_url: string | null;
+  waha_session: string | null;
+  waha_key_enc: string | null;
+  waha_hook_token: string | null;
+  fonnte_token_enc: string | null;
   api_key_hash: string | null;
   status: 'active' | 'suspended';
   plan: string;

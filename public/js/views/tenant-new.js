@@ -15,6 +15,7 @@ import {
   textarea,
 } from '../components/ui.js';
 import { infoDialog } from '../core/modal.js';
+import { openClientAccess } from '../components/client-access.js';
 import { openMetaGuide } from '../components/meta-guide.js';
 import { go, tenantPath } from '../core/router.js';
 import { toast } from '../core/toast.js';
@@ -126,22 +127,9 @@ export async function render() {
 
           // The key is unrecoverable afterwards, so it gets a blocking dialog
           // rather than a panel the user can scroll past.
-          await infoDialog({
-            title: 'API key tenant',
-            persistent: true,
-            description:
-              'Hanya ditampilkan sekali dan tidak bisa dilihat lagi. Simpan sekarang, lalu berikan ke client.',
-            closeLabel: 'Sudah saya simpan',
-            content: h(
-              'div',
-              { class: 'col', style: { gap: '14px' } },
-              copyField(result.api_key),
-              notice(
-                'Key ini hanya bisa mengakses data tenant tersebut, jadi aman diberikan ke client.',
-                'info',
-              ),
-            ),
-          });
+          // Everything the owner needs to hand this client its login, in one
+          // place: the key, the one-click link, and the message to send.
+          await openClientAccess(result.tenant, { freshKey: result.api_key });
 
           go(tenantPath(result.tenant.id, 'kb'));
         } catch (error) {

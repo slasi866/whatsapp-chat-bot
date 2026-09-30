@@ -4,6 +4,7 @@ import { newId, nowSeconds } from './ids';
 import { getTenantToken } from './tenants';
 import { createWhatsAppClient, isWithinServiceWindow, splitForWhatsApp, WhatsAppSendError } from './whatsapp';
 import { errorText, recordEvent } from './operations';
+import { whatsappClientFor } from './channel';
 
 export interface Outbound {
   id: string; tenant_id: string; conversation_id: string | null; job_id: string | null;
@@ -77,7 +78,7 @@ export async function dispatchOutbound(env: Env, tenant: Tenant, row: Outbound):
         throw new WhatsAppSendError('Jendela balasan sudah berakhir. Gunakan template yang disetujui.', false);
       }
     }
-    const client = createWhatsAppClient(env, tenant.wa_phone_number_id, token);
+    const client = await whatsappClientFor(env, tenant);
     waId = row.template_name
       ? await client.sendTemplate(row.recipient, row.template_name, row.template_language ?? 'id', JSON.parse(row.template_params ?? '[]'))
       : await client.sendText(row.recipient, row.body);

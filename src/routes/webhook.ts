@@ -7,6 +7,9 @@ import { createWhatsAppClient } from '../lib/whatsapp';
 import { enqueueJob, storeInboundJob } from '../lib/jobs';
 import { recordReceipt } from '../lib/outbox';
 import { nowSeconds } from '../lib/ids';
+import { whatsappClientFor } from '../lib/channel';
+import { phoneFromChatId } from '../lib/waha';
+import { type FonnteInbound, readFonnteInbound } from '../lib/fonnte';
 
 const webhook = new Hono<{ Bindings: Env }>();
 
@@ -71,7 +74,7 @@ function readChoiceId(message: MetaMessage): string | null {
  */
 async function instantAck(env: Env, tenant: Tenant, jobs: InboundJob[]): Promise<void> {
   try {
-    const wa = createWhatsAppClient(env, tenant.wa_phone_number_id as string, await getTenantToken(env, tenant));
+    const wa = await whatsappClientFor(env, tenant);
     for (const job of jobs) {
       const owner = await env.DB.prepare('SELECT status FROM conversations WHERE tenant_id = ? AND contact_wa_id = ?')
         .bind(tenant.id, job.from).first<{ status: string }>();
@@ -183,6 +186,115 @@ webhook.post('/whatsapp', async (c) => {
   }
 
   return c.text('EVENT_RECEIVED', 200);
+});
+
+/**
+ * Inbound from a WAHA session.
+ *
+ * WAHA signs nothing, so the tenant is identified by an unguessable token in
+ * the path, issued when the channel is switched on. Everything after that is
+ * the same pipeline the Cloud API uses: store, queue, and acknowledge.
+ */
+interface WahaEvent {
+  event?: string;
+  session?: string;
+  payload?: {
+    id?: string;
+    from?: string;
+    body?: string;
+    fromMe?: boolean;
+    timestamp?: number;
+    notifyName?: string;
+    hasMedia?: boolean;
+    type?: string;
+  };
+}
+
+webhook.post('/waha/:token', async (c) => {
+  const token = c.req.param('token');
+  if (!token || token.length < 16) return c.text('Forbidden', 403);
+
+  const tenant = await c.env.DB.prepare('SELECT * FROM tenants WHERE waha_hook_token = ? AND deleted_at IS NULL')
+    .bind(token).first<Tenant>();
+  if (!tenant) return c.text('Forbidden', 403);
+
+  const body = await c.req.json<WahaEvent>().catch(() => null);
+  // WAHA sends session status, presence and receipts on the same hook; only a
+  // message from a customer starts any work.
+  if (!body || body.event !== 'message' || !body.payload || body.payload.fromMe) {
+    return c.text('OK', 200);
+  }
+
+  const message = body.payload;
+  const from = phoneFromChatId(message.from ?? '');
+  if (!message.id || !from) return c.text('OK', 200);
+
+  const text = (message.body ?? '').trim();
+  const job: InboundJob = {
+    tenantId: tenant.id,
+    phoneNumberId: tenant.waha_session || 'waha',
+    waMessageId: message.id,
+    from,
+    contactName: message.notifyName ?? null,
+    text: text || `[${message.type ?? 'media'}]`,
+    timestamp: Number(message.timestamp ?? 0),
+    ...(text ? {} : { mediaType: message.type ?? 'media' }),
+  };
+
+  if (await storeInboundJob(c.env, job)) {
+    await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
+      .bind(nowSeconds(), tenant.id).run();
+    await enqueueJob(c.env, job);
+    if (tenant.bot_mode === 'advisor') {
+      try { c.executionCtx.waitUntil(instantAck(c.env, tenant, [job])); }
+      catch { await instantAck(c.env, tenant, [job]); }
+    }
+  }
+  return c.text('OK', 200);
+});
+
+/** Names the tenant behind an unguessable webhook token. */
+async function tokenTenant(env: Env, token: string): Promise<Tenant | null> {
+  if (!token || token.length < 16) return null;
+  return env.DB.prepare('SELECT * FROM tenants WHERE waha_hook_token = ? AND deleted_at IS NULL')
+    .bind(token).first<Tenant>();
+}
+
+/**
+ * Inbound from Fonnte. Like WAHA it signs nothing, so the tenant is named by
+ * the unguessable token in the path and everything after that is the shared
+ * pipeline: store, queue, acknowledge.
+ */
+webhook.post('/fonnte/:token', async (c) => {
+  const tenant = await tokenTenant(c.env, c.req.param('token'));
+  if (!tenant) return c.text('Forbidden', 403);
+
+  // Fonnte posts a form by default and JSON when configured; accept either.
+  const contentType = c.req.header('content-type') ?? '';
+  const body = contentType.includes('application/json')
+    ? await c.req.json<FonnteInbound>().catch(() => null)
+    : Object.fromEntries(await c.req.formData().then((form) => form.entries()).catch(() => [])) as FonnteInbound;
+
+  const message = readFonnteInbound(body);
+  if (!message) return c.text('OK', 200);
+
+  const job: InboundJob = {
+    tenantId: tenant.id,
+    phoneNumberId: 'fonnte',
+    waMessageId: message.id,
+    from: message.from,
+    contactName: message.name,
+    text: message.text,
+    timestamp: nowSeconds(),
+    ...(message.mediaType ? { mediaType: message.mediaType } : {}),
+  };
+
+  if (await storeInboundJob(c.env, job)) {
+    await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
+      .bind(nowSeconds(), tenant.id).run();
+    await enqueueJob(c.env, job);
+  }
+  return c.text('OK', 200);
 });
 
 export default webhook;

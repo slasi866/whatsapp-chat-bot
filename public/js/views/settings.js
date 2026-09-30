@@ -8,6 +8,7 @@ import { icon } from '../components/icon.js';
 import { pageHead } from '../components/shell.js';
 import { skeletonTable } from '../components/feedback.js';
 import { openMetaGuide } from '../components/meta-guide.js';
+import { openClientAccess } from '../components/client-access.js';
 import { hoursEditor } from '../components/hours-editor.js';
 import { launchWhatsAppSignup } from '../components/meta-embedded.js';
 import { bindDraft } from '../core/draft.js';
@@ -37,6 +38,12 @@ const LANGUAGES = [
 const OBJECTIVES = [
   { value: 'penjualan', label: 'Penjualan, bot mengarahkan ke langkah berikutnya' },
   { value: 'layanan', label: 'Layanan, bot menjawab lalu selesai' },
+];
+
+const CHANNELS = [
+  { value: 'cloud', label: 'WhatsApp resmi (Meta Cloud API)' },
+  { value: 'fonnte', label: 'Fonnte, scan QR di dashboard mereka' },
+  { value: 'waha', label: 'WAHA, server sendiri' },
 ];
 
 const BOT_MODES = [
@@ -101,6 +108,19 @@ export async function render({ isCurrent = () => true } = {}) {
       id: 's-token',
       type: 'password',
       placeholder: 'kosongkan bila tidak diubah',
+    }),
+    channel: select({ id: 's-channel', value: tenant.channel ?? 'cloud', options: CHANNELS }),
+    fonnteToken: input({
+      id: 's-fonnte-token',
+      type: 'password',
+      placeholder: tenant.fonnte_token_set ? 'tersimpan, kosongkan bila tidak diubah' : 'token perangkat Fonnte',
+    }),
+    wahaBaseUrl: input({ id: 's-waha-url', value: tenant.waha_base_url ?? '', placeholder: 'https://waha.domainanda.com' }),
+    wahaSession: input({ id: 's-waha-session', value: tenant.waha_session ?? 'default', placeholder: 'default' }),
+    wahaKey: input({
+      id: 's-waha-key',
+      type: 'password',
+      placeholder: tenant.waha_key_set ? 'tersimpan, kosongkan bila tidak diubah' : 'X-Api-Key server WAHA',
     }),
     appSecret: input({
       id: 's-app-secret',
@@ -539,6 +559,31 @@ export async function render({ isCurrent = () => true } = {}) {
             hint: 'Token lama tidak ditampilkan karena disimpan terenkripsi.',
           }),
           field({
+            label: 'Mesin WhatsApp',
+            id: 's-channel',
+            control: fields.channel,
+            hint: 'WhatsApp resmi butuh persetujuan Meta. WAHA cukup scan QR, tapi tidak resmi dan nomor bisa diblokir kalau dipakai spam.',
+          }),
+          field({
+            label: 'Token Fonnte',
+            id: 's-fonnte-token',
+            control: fields.fonnteToken,
+            hint: 'Ambil di fonnte.com setelah scan QR. Hanya untuk mesin Fonnte.',
+          }),
+          field({
+            label: 'Alamat server WAHA',
+            id: 's-waha-url',
+            control: fields.wahaBaseUrl,
+            hint: 'Hanya untuk mesin WAHA. Contoh: https://waha.domainanda.com',
+          }),
+          field({ label: 'Nama sesi WAHA', id: 's-waha-session', control: fields.wahaSession }),
+          field({
+            label: 'API key server WAHA',
+            id: 's-waha-key',
+            control: fields.wahaKey,
+            hint: 'Isi kalau server WAHA Anda memakai X-Api-Key.',
+          }),
+          field({
             label: 'App Secret Meta App ini',
             id: 's-app-secret',
             control: fields.appSecret,
@@ -610,6 +655,11 @@ export async function render({ isCurrent = () => true } = {}) {
           escalation_template_language: fields.escalationLanguage.value || 'id',
         };
         if (fields.token.value) body.wa_access_token = fields.token.value;
+        body.channel = fields.channel.value;
+        body.waha_base_url = fields.wahaBaseUrl.value;
+        body.waha_session = fields.wahaSession.value;
+        if (fields.wahaKey.value) body.waha_api_key = fields.wahaKey.value;
+        if (fields.fonnteToken.value) body.fonnte_token = fields.fonnteToken.value;
         if (fields.appSecret.value) body.wa_app_secret = fields.appSecret.value;
         // Sent only when touched, so saving the form does not wipe a stored key.
         if (llmKeyInput.value) body.llm_api_key = llmKeyInput.value;
@@ -805,30 +855,9 @@ export async function render({ isCurrent = () => true } = {}) {
               'div',
               { class: 'row wrap' },
               button({
-                label: 'Rotasi API key',
+                label: 'Akses login client',
                 iconName: 'key',
-                onClick: async () => {
-                  const confirmed = await confirmDialog({
-                    title: 'Rotasi API key?',
-                    description:
-                      'Key lama langsung tidak berlaku. Dashboard client akan meminta login lagi dengan key baru.',
-                    confirmLabel: 'Rotasi sekarang',
-                    danger: true,
-                  });
-                  if (!confirmed) return;
-                  try {
-                    const result = await endpoints.rotateKey(store.tenantId);
-                    await infoDialog({
-                      title: 'API key baru',
-                      persistent: true,
-                      description: 'Hanya ditampilkan sekali. Simpan lalu kirimkan ke client.',
-                      closeLabel: 'Sudah saya simpan',
-                      content: copyField(result.api_key),
-                    });
-                  } catch (error) {
-                    toast(error.message, 'error');
-                  }
-                },
+                onClick: () => openClientAccess(tenant),
               }),
               button({
                 label: 'Hapus tenant',
