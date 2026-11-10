@@ -470,7 +470,7 @@ export function buildShell({ onLogout }) {
     }
   }
 
-  return { shell, content, setNav, setTenantBanner, closeDrawer, showPalette, destroy };
+  return { shell, node: shell, content, setNav, setTenantBanner, closeDrawer, showPalette, destroy };
 }
 
 /**

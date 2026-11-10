@@ -214,12 +214,9 @@ onLocaleChange(() => {
   if (store.key && shell) {
     shell.destroy();
     shell = buildShell({
-      onLogout: () => {
-        resetSession();
-        showLogin();
-      },
+      onLogout: () => signOut(),
     });
-    mount(root, shell.node);
+    mount(root, shell.shell);
     handleRoute();
   }
 });
