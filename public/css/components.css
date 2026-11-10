@@ -329,11 +329,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--s-1);
-  background: var(--c-surface);
+  background: #ffffff;
   border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  padding: var(--s-5);
-  box-shadow: var(--sh-1);
+  border-radius: var(--r-xl);
+  padding: 22px 24px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.02);
   overflow: hidden;
   isolation: isolate;
   transition:
@@ -342,16 +342,16 @@
     border-color var(--dur-2) var(--ease-out);
 }
 .stat:hover {
-  transform: translateY(-3px);
+  transform: translateY(-2px);
   border-color: var(--c-border-strong);
-  box-shadow: var(--sh-2);
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.06), 0 8px 10px -6px rgba(15, 23, 42, 0.02);
 }
 /* Brand hairline along the top edge, drawn on hover. */
 .stat::before {
   content: "";
   position: absolute;
   inset: 0 0 auto 0;
-  height: 2px;
+  height: 3px;
   background: var(--g-brand);
   transform: scaleX(0);
   transform-origin: left;
@@ -360,74 +360,71 @@
 .stat:hover::before {
   transform: scaleX(1);
 }
-/* Corner glow that swells on hover, so a grid of tiles is not a grid of boxes. */
+/* Corner glow that swells on hover */
 .stat::after {
   content: "";
   position: absolute;
   z-index: -1;
-  top: -60px;
-  right: -60px;
-  width: 150px;
-  height: 150px;
+  top: -50px;
+  right: -50px;
+  width: 120px;
+  height: 120px;
   border-radius: 50%;
   background: var(--g-brand-soft);
-  opacity: 0.09;
-  filter: blur(18px);
+  opacity: 0.06;
+  filter: blur(20px);
   transition:
     opacity var(--dur-3) var(--ease-out),
     transform var(--dur-3) var(--ease-out);
 }
 .stat:hover::after {
-  opacity: 0.2;
-  transform: scale(1.18);
+  opacity: 0.16;
+  transform: scale(1.15);
 }
 
 .stat-top {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
+  gap: 10px;
 }
 .stat-icon {
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: var(--r-sm);
-  background: var(--g-brand-dim);
-  color: var(--c-brand);
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #059669;
   transition: transform var(--dur-3) var(--ease-spring);
 }
 .stat:hover .stat-icon {
   transform: rotate(-6deg) scale(1.1);
 }
 .stat-label {
-  font-size: var(--t-sm);
+  font-size: 13.5px;
   color: var(--c-text-2);
-  font-weight: 620;
+  font-weight: 640;
 }
 .stat-value {
-  margin-top: var(--s-1);
-  font-size: var(--t-3xl);
-  font-weight: 660;
-  letter-spacing: var(--track-display);
+  margin-top: 6px;
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -0.025em;
   font-variant-numeric: tabular-nums;
-  line-height: 1.05;
-  /* The figure is the point of the tile, so it carries the brand gradient. */
-  background: var(--g-brand);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  line-height: 1.1;
+  color: var(--c-text);
   width: fit-content;
 }
 .stat-value.is-text {
-  font-size: var(--t-xl);
-  letter-spacing: var(--track-tight);
+  font-size: 20px;
+  letter-spacing: -0.015em;
 }
 .stat-sub {
-  margin-top: var(--s-1);
-  font-size: var(--t-sm);
+  margin-top: 6px;
+  font-size: 12.5px;
   color: var(--c-text-3);
+  font-weight: 500;
 }
 
 .stat-trend {
@@ -496,18 +493,18 @@
   background: linear-gradient(90deg, var(--c-danger), #ff8a94);
 }
 
-/* --- Entity tile (tenant cards and the like) ---------------------------- */
+/* --- Entity tile (Business / Project cards) ---------------------------- */
 
 .tile {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
-  padding: var(--s-5);
-  background: var(--c-surface);
+  gap: 16px;
+  padding: 22px 24px;
+  background: #ffffff;
   border: 1px solid var(--c-border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--sh-1);
+  border-radius: var(--r-xl);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 4px 12px rgba(15, 23, 42, 0.02);
   overflow: hidden;
   transition:
     transform var(--dur-2) var(--ease-out),
@@ -515,62 +512,101 @@
     border-color var(--dur-2) var(--ease-out);
 }
 .tile:hover {
-  transform: translateY(-4px);
+  transform: translateY(-3px);
   border-color: var(--c-brand);
-  box-shadow: var(--sh-2), var(--sh-glow);
+  box-shadow: 0 10px 24px -4px rgba(0, 165, 120, 0.12), 0 4px 6px -2px rgba(15, 23, 42, 0.02);
+  text-decoration: none;
 }
 .tile-top {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
+  gap: 14px;
   min-width: 0;
 }
 .tile-title {
-  font-weight: 680;
-  letter-spacing: -0.012em;
-}
-.tile-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  flex-wrap: wrap;
-  padding-top: var(--s-3);
-  border-top: 1px dashed var(--c-border);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--c-text);
+  letter-spacing: -0.015em;
 }
 .tile-metrics {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--s-2) var(--s-3);
+  gap: 8px 14px;
+  background: var(--c-surface-2);
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--c-border);
 }
 .tile-metric .k {
-  font-size: var(--t-xs);
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   font-weight: 700;
   color: var(--c-text-3);
 }
 .tile-metric .v {
   font-weight: 660;
+  color: var(--c-text);
   font-variant-numeric: tabular-nums;
+}
+.tile-foot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+  border-top: 1px solid var(--c-border);
+}
+.tile-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
 }
 
 /* Quick action: a compact, iconic link used on the overview. */
 .quick {
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
+  gap: 14px;
+  padding: 16px 20px;
   border: 1px solid var(--c-border);
-  border-radius: var(--r-md);
-  background: var(--c-surface);
+  border-radius: var(--r-xl);
+  background: #ffffff;
   color: var(--c-text);
-  font-weight: 620;
+  font-weight: 640;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
   transition:
     transform var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out),
     box-shadow var(--dur-2) var(--ease-out);
 }
 .quick:hover {
+  transform: translateY(-2px);
+  border-color: var(--c-brand);
+  box-shadow: 0 4px 12px rgba(0, 165, 120, 0.08);
+  text-decoration: none;
+}
+.quick .nav-chip {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: #ecfdf5;
+  color: #059669;
+  display: grid;
+  place-items: center;
+  flex: 0 0 38px;
+}
+.quick .arrow {
+  margin-left: auto;
+  color: var(--c-text-3);
+  transition: transform var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.quick:hover .arrow {
+  transform: translateX(4px);
+  color: var(--c-brand);
+}
   transform: translateY(-2px);
   border-color: var(--c-brand);
   box-shadow: var(--sh-glow);

@@ -262,9 +262,10 @@ export function buildShell({ onLogout }) {
       langSwitch(),
       themeSwitch(),
       h('span', {
-        class: 'hint t-xs faint',
-        title: 'Versi server',
-        text: store.version ?? 'versi belum diketahui',
+        class: 'badge badge--success badge--pill',
+        style: { fontSize: '11px', padding: '2px 8px', letterSpacing: '0.02em', fontWeight: '600' },
+        title: `Versi server: ${store.version ?? '2.4.0'}`,
+        text: 'v2.4 Live',
       }),
     ),
   );

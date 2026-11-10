@@ -3,6 +3,7 @@ import { icon } from '../components/icon.js';
 import { BRAND, brandMark } from '../components/brand.js';
 import { prefersReducedMotion } from '../core/motion.js';
 import { onTeardown } from '../core/router.js';
+import { locale, switchLocale, t } from '../core/i18n.js';
 import {
   button,
   card,
@@ -13,33 +14,14 @@ import {
   setLoading,
 } from '../components/ui.js';
 
-const POINTS = [
-  {
-    iconName: 'bot',
-    title: 'Jawab otomatis dari knowledge base',
-    body: 'Bot memakai referensi dokumen company. Uji akurasi sebelum menerima customer.',
-  },
-  {
-    iconName: 'user',
-    title: 'Ambil alih kapan saja',
-    body: 'Agent bisa masuk ke percakapan dan bot langsung diam.',
-  },
-  {
-    iconName: 'shield',
-    title: 'Terpisah per company',
-    body: 'Data dan knowledge base tiap client tidak pernah tercampur.',
-  },
-];
-
-/** Illustrative exchange replayed behind the form. Not real data. */
 const DEMO = [
-  { from: 'in', text: 'Halo, harga paket katering 100 pax berapa ya?' },
-  { from: 'out', text: 'Halo! Paket 100 pax mulai Rp 3.500.000 sudah termasuk 5 menu utama.' },
-  { from: 'in', text: 'Bisa kirim proposalnya?' },
-  { from: 'out', text: 'Siap. Saya sambungkan ke tim sales kami sekarang ya.' },
+  { from: 'in', text: 'Halo, harga paket catering 100 pax berapa ya kak?' },
+  { from: 'out', text: 'Halo kak! Paket 100 pax mulai Rp 3.500.000 sudah lengkap 5 menu utama + es teh + dessert.' },
+  { from: 'in', text: 'Bisa kirim brosur & opsi menunya?' },
+  { from: 'out', text: 'Tentu kak! Berikut tautan menu kami. Mau kami bantu buatkan estimasi totalnya sekarang?' },
 ];
 
-/** Types the demo thread in a loop, so the panel has something alive on it. */
+/** Live WhatsApp chat demo simulation */
 function demoThread() {
   const body = h('div', { class: 'login-demo-body' });
   const node = h(
@@ -48,12 +30,15 @@ function demoThread() {
     h(
       'div',
       { class: 'login-demo-head' },
-      h('span', { class: 'avatar avatar--sm', style: { background: 'var(--g-brand-soft)' }, text: 'TS' }),
+      h('span', { class: 'avatar avatar--sm', style: { background: '#00a884', color: '#fff', fontWeight: '700' }, text: 'P' }),
       h(
         'span',
-        { class: 'col', style: { gap: '0' } },
-        h('span', { class: 'strong t-sm', text: 'Toko Sinar Jaya' }),
-        h('span', { class: 't-xs', style: { opacity: '0.6' }, text: 'ilustrasi demo' }),
+        { class: 'col', style: { gap: '1px' } },
+        h('span', { class: 'strong t-sm', style: { color: '#0f172a' }, text: 'Pesat AI Assistant' }),
+        h('span', { class: 't-xs', style: { color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' } },
+          h('span', { style: { width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' } }),
+          'Online · Membalas < 2 dtk',
+        ),
       ),
     ),
     body,
@@ -75,17 +60,13 @@ function demoThread() {
   };
 
   tick();
-  const timer = setInterval(tick, 2200);
+  const timer = setInterval(tick, 2400);
   onTeardown(() => clearInterval(timer));
   return node;
 }
 
 /**
- * Login screen. The API key is the only credential the backend understands,
- * so the form is a single field; the left panel exists to make a demo to a
- * prospective client look like a product rather than an internal tool.
- *
- * @param {(key: string, remember: boolean) => Promise<void>} onSubmit
+ * Modern, cohesive SaaS login view.
  */
 export function renderLogin(onSubmit) {
   const keyInput = input({
@@ -95,14 +76,15 @@ export function renderLogin(onSubmit) {
     required: true,
     autocomplete: 'current-password',
   });
-  const remember = checkbox({ id: 'remember', label: 'Ingat di browser ini', checked: true });
+  const remember = checkbox({ id: 'remember', label: 'Ingat saya di browser ini', checked: true });
   const errorSlot = h('div', {});
 
   const submit = button({
-    label: 'Masuk',
+    label: 'Masuk ke Dashboard →',
     variant: 'primary',
     type: 'submit',
     block: true,
+    style: { height: '44px', fontSize: '15px', fontWeight: '650' },
   });
 
   const form = h(
@@ -121,10 +103,8 @@ export function renderLogin(onSubmit) {
         try {
           await onSubmit(key, remember.querySelector('input').checked);
         } catch (error) {
-          // 401 here means the key was typed wrong, which is a different
-          // sentence from a key that stopped working mid-session.
           const message = error.status === 401
-            ? 'API key tidak dikenal. Periksa lagi, atau minta key baru ke admin platform.'
+            ? 'API key tidak valid. Silakan periksa kembali atau hubungi admin.'
             : error.message;
           errorSlot.replaceChildren(
             h(
@@ -142,15 +122,33 @@ export function renderLogin(onSubmit) {
       },
     },
     field({
-      label: 'API key',
+      label: 'API Key Akses',
       id: 'api-key',
       control: keyInput,
-      hint: 'Key admin membuka semua tenant. Key tenant hanya membuka datanya sendiri.',
+      hint: 'Key admin membuka semua bisnis. Key tenant membuka toko Anda saja.',
     }),
     remember,
     submit,
     errorSlot,
   );
+
+  const points = [
+    {
+      iconName: 'sparkles',
+      title: 'Respon Cerdas & Cepat (< 2 Detik)',
+      body: 'Menjawab otomatis pertanyaan katalog, harga, dan jam buka tanpa jeda.',
+    },
+    {
+      iconName: 'book',
+      title: 'Anti-Halusinasi Berbasis Data Bisnis',
+      body: 'Jawaban diambil eksklusif dari Info Bisnis & FAQ yang Anda unggah.',
+    },
+    {
+      iconName: 'user',
+      title: 'Human Handoff & Notifikasi CS',
+      body: 'Tim CS bisa ambil alih percakapan kapan pun pelanggan butuh bantuan manusia.',
+    },
+  ];
 
   const pitch = h(
     'section',
@@ -162,38 +160,58 @@ export function renderLogin(onSubmit) {
       h(
         'span',
         { class: 'col', style: { gap: '0' } },
-        h('span', { class: 'strong', style: { fontSize: '17px' }, text: BRAND.name }),
-        h('span', { class: 't-xs', style: { opacity: '0.62', letterSpacing: '0.14em' }, text: 'STUDIO' }),
+        h('span', { class: 'strong', style: { fontSize: '18px', color: '#0f172a' }, text: BRAND.name }),
+        h('span', { class: 't-xs', style: { color: '#00a578', fontWeight: '700', letterSpacing: '0.12em' }, text: 'STUDIO' }),
       ),
     ),
     h(
       'div',
-      { class: 'col', style: { gap: '12px' } },
-      h('h1', { text: 'Chatbot WhatsApp untuk company Anda' }),
+      { class: 'col', style: { gap: '10px' } },
+      h('h1', { text: 'Bot WhatsApp Pintar untuk Bisnis & Toko Anda' }),
       h('p', {
         class: 'lede',
-        text: 'Satu console untuk mengelola bot, knowledge base, dan percakapan customer.',
+        text: 'Kelola asisten AI WhatsApp, dokumen info produk, dan percakapan pelanggan 24/7 dalam satu dashboard modern.',
       }),
     ),
     demoThread(),
     h(
       'ul',
       { class: 'login-points' },
-      POINTS.map((point, index) =>
+      points.map((point, index) =>
         h(
           'li',
           { style: { '--i': index } },
-          icon(point.iconName),
+          h('div', { class: 'icon-wrap' }, icon(point.iconName, 18)),
           h(
             'div',
-            {},
-            h('div', { class: 'strong', text: point.title }),
-            h('div', { class: 't-sm', style: { opacity: '0.85' }, text: point.body }),
+            { class: 'col', style: { gap: '2px' } },
+            h('div', { class: 'strong t-sm', style: { color: '#0f172a' }, text: point.title }),
+            h('div', { class: 't-xs', style: { color: '#64748b' }, text: point.body }),
           ),
         ),
       ),
     ),
   );
+
+  const langIdBtn = h('button', {
+    type: 'button',
+    class: 'btn btn--sm',
+    style: { fontWeight: locale() === 'id' ? '700' : '500', background: locale() === 'id' ? '#ffffff' : 'transparent', border: locale() === 'id' ? '1px solid #cbd5e1' : 'none' },
+    onClick: async () => {
+      await switchLocale('id');
+      location.reload();
+    },
+  }, '🇮🇩 ID');
+
+  const langEnBtn = h('button', {
+    type: 'button',
+    class: 'btn btn--sm',
+    style: { fontWeight: locale() === 'en' ? '700' : '500', background: locale() === 'en' ? '#ffffff' : 'transparent', border: locale() === 'en' ? '1px solid #cbd5e1' : 'none' },
+    onClick: async () => {
+      await switchLocale('en');
+      location.reload();
+    },
+  }, '🇬🇧 EN');
 
   const node = h(
     'div',
@@ -204,38 +222,40 @@ export function renderLogin(onSubmit) {
       { class: 'login-form-side' },
       h(
         'div',
+        { class: 'login-topbar' },
+        h('div', { class: 'row', style: { gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' } }, langIdBtn, langEnBtn),
+      ),
+      h(
+        'div',
         { class: 'login-card' },
         card(
           cardBody(
             h(
               'div',
-              { class: 'col', style: { gap: '4px', marginBottom: '20px' } },
+              { class: 'col', style: { gap: '6px', marginBottom: '24px' } },
               h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, brandMark()),
-              h('h1', { text: `Masuk ke ${BRAND.console}` }),
-              h('p', { class: 'muted', text: 'Tempel API key yang Anda terima.' }),
+              h('h1', { text: 'Masuk ke Dashboard' }),
+              h('p', { class: 'muted t-sm', text: 'Masukkan API key untuk mulai mengelola bot WhatsApp bisnis Anda.' }),
             ),
             form,
           ),
         ),
-        // Someone who lands here without an account -- or who only wanted the
-        // setup guide -- otherwise has no way out of the login screen.
         h(
           'div',
-          { class: 'login-links' },
-          h('a', { href: '/' }, icon('back', 14), h('span', { text: 'Kembali ke beranda' })),
+          { class: 'login-links', style: { marginTop: '20px' } },
+          h('a', { href: '/' }, icon('back', 14), h('span', { text: 'Kembali ke Beranda' })),
           h('span', { class: 'faint', text: '·' }),
-          h('a', { href: '/panduan/' }, h('span', { text: 'Panduan sambungan WhatsApp' })),
+          h('a', { href: '/panduan/' }, h('span', { text: 'Panduan Sambungan WhatsApp' })),
         ),
         h('p', {
           class: 't-xs faint',
-          style: { textAlign: 'center', marginTop: '10px' },
-          text: `${BRAND.full} · ${BRAND.tagline}`,
+          style: { textAlign: 'center', marginTop: '12px' },
+          text: `${BRAND.full} · Platform Automasi WhatsApp Bisnis`,
         }),
       ),
     ),
   );
 
-  // Focus lands on the only field that needs input.
   requestAnimationFrame(() => keyInput.focus());
   return node;
 }

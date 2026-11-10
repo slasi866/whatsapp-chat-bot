@@ -1,175 +1,199 @@
 /* Styles specific to one view. Anything reused belongs in components.css. */
 
-/* --- Login ------------------------------------------------------------- */
+/* --- Login (Modern, Premium SaaS Auth) -------------------------------- */
 
 .login {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
+  grid-template-columns: 1.15fr 1fr;
+  background: var(--c-bg);
 }
 
 .login-pitch {
   position: relative;
-  padding: var(--s-8);
-  background: #041b18;
-  color: #eafff8;
+  padding: clamp(32px, 5vw, 64px);
+  background: linear-gradient(150deg, #f0fdf4 0%, #f8fafc 45%, #eff6ff 100%);
+  color: #0f172a;
   display: flex;
   flex-direction: column;
   gap: var(--s-6);
   justify-content: center;
   overflow: hidden;
   isolation: isolate;
+  border-right: 1px solid var(--c-border);
 }
 
-/* Two slow drifting colour fields plus a faint grid. This is the only purely
-   decorative motion in the product, and it sits on the one screen with
-   nothing to read yet. */
+/* Subtle soft ambient glow */
 .login-pitch::before,
 .login-pitch::after {
   content: "";
   position: absolute;
   border-radius: 50%;
-  filter: blur(90px);
+  filter: blur(100px);
   z-index: -1;
-  opacity: 0.6;
+  opacity: 0.45;
+  pointer-events: none;
 }
 .login-pitch::before {
-  width: 64%;
+  width: 55%;
   aspect-ratio: 1;
-  top: -16%;
-  left: -14%;
-  background: #00d68f;
-  animation: aurora 17s var(--ease-in-out) infinite;
+  top: -10%;
+  left: -8%;
+  background: #a7f3d0;
+  animation: aurora 18s var(--ease-in-out) infinite;
 }
 .login-pitch::after {
-  width: 58%;
+  width: 50%;
   aspect-ratio: 1;
-  bottom: -20%;
-  right: -12%;
-  background: #4f7cff;
-  animation: aurora 23s var(--ease-in-out) infinite reverse;
+  bottom: -12%;
+  right: -8%;
+  background: #bae6fd;
+  animation: aurora 24s var(--ease-in-out) infinite reverse;
 }
 
 .login-pitch h1 {
-  font-size: clamp(30px, 3.5vw, 44px);
-  line-height: 1.06;
-  letter-spacing: var(--track-display);
-  font-weight: 640;
-  max-width: 19ch;
+  font-size: clamp(28px, 3.2vw, 40px);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-weight: 750;
+  color: #0f172a;
+  max-width: 22ch;
   text-wrap: balance;
 }
 .login-pitch .lede {
-  font-size: var(--t-lg);
-  opacity: 0.8;
-  max-width: 42ch;
+  font-size: var(--t-md);
+  color: #475569;
+  line-height: 1.6;
+  max-width: 44ch;
 }
 .login-pitch .brand-mark {
-  box-shadow: 0 8px 26px rgba(0, 214, 143, 0.32);
+  box-shadow: 0 4px 14px rgba(0, 165, 120, 0.28);
 }
 
-/* Illustrative WhatsApp thread, typed in a loop by login.js. */
+/* WhatsApp Live Simulation Preview Mockup */
 .login-demo {
-  width: min(360px, 100%);
-  padding: var(--s-3);
-  border-radius: var(--r-lg);
-  background: rgba(255, 255, 255, 0.055);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.32);
+  width: min(380px, 100%);
+  padding: 16px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 6px -2px rgba(15, 23, 42, 0.03);
   animation: lift-in var(--dur-5) var(--ease-out) both;
-  animation-delay: 160ms;
+  animation-delay: 150ms;
 }
 .login-demo-head {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding-bottom: var(--s-3);
-  margin-bottom: var(--s-3);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 12px;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #f1f5f9;
 }
 .login-demo-head .avatar {
-  color: #04231c;
+  background: #00a884;
+  color: #ffffff;
+  font-weight: 700;
 }
 .login-demo-body {
   display: flex;
   flex-direction: column;
-  gap: var(--s-2);
-  min-height: 132px;
+  gap: 10px;
+  min-height: 140px;
 }
 .login-bubble {
-  max-width: 84%;
-  padding: 7px 11px;
-  border-radius: 13px;
+  max-width: 86%;
+  padding: 8px 13px;
+  border-radius: 14px;
   font-size: var(--t-sm);
   line-height: 1.5;
   animation: bubble-in var(--dur-3) var(--ease-spring) both;
 }
 .login-bubble--in {
   align-self: flex-start;
-  background: rgba(255, 255, 255, 0.1);
+  background: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
   border-bottom-left-radius: 4px;
 }
 .login-bubble--out {
   align-self: flex-end;
-  background: linear-gradient(135deg, rgba(0, 214, 143, 0.9), rgba(0, 179, 199, 0.85));
-  color: #042a22;
-  font-weight: 560;
+  background: #dcfce7;
+  color: #064e3b;
+  font-weight: 550;
+  border: 1px solid #bbf7d0;
   border-bottom-right-radius: 4px;
 }
 
 .login-points {
   display: flex;
   flex-direction: column;
-  gap: var(--s-3);
+  gap: 10px;
   list-style: none;
   padding: 0;
+  margin: 0;
 }
 .login-points li {
   display: flex;
-  align-items: flex-start;
-  gap: var(--s-3);
-  padding: var(--s-3);
-  border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(6px);
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
   animation: slide-in-left var(--dur-4) var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 90ms + 120ms);
-  transition:
-    transform var(--dur-2) var(--ease-out),
-    border-color var(--dur-2) var(--ease-out);
+  animation-delay: calc(var(--i, 0) * 80ms + 100ms);
+  transition: transform var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
 }
 .login-points li:hover {
-  transform: translateX(4px);
-  border-color: rgba(0, 214, 143, 0.4);
+  transform: translateY(-2px);
+  border-color: #00a578;
+  box-shadow: 0 4px 12px rgba(0, 165, 120, 0.1);
 }
-.login-points .icon {
-  flex: 0 0 16px;
-  margin-top: 3px;
-  opacity: 0.9;
+.login-points .icon-wrap {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  color: #059669;
 }
 
 .login-form-side {
+  position: relative;
   display: grid;
   place-items: center;
-  padding: var(--s-6);
-  background: var(--c-bg);
-  background-image: var(--g-canvas);
+  padding: clamp(24px, 4vw, 48px);
+  background: #ffffff;
+}
+
+.login-topbar {
+  position: absolute;
+  top: 20px;
+  right: 24px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .login-card {
   width: 100%;
-  max-width: 400px;
+  max-width: 420px;
   animation: pop-in var(--dur-4) var(--ease-spring) both;
 }
 .login-card .card {
-  border-radius: var(--r-xl);
-  box-shadow: var(--sh-2);
+  border-radius: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 20px 25px -5px rgba(15, 23, 42, 0.05), 0 8px 10px -6px rgba(15, 23, 42, 0.03);
 }
 .login-card h1 {
-  font-size: var(--t-2xl);
-  letter-spacing: var(--track-display);
-  font-weight: 640;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  font-weight: 750;
+  color: #0f172a;
 }
 
 @media (max-width: 900px) {
