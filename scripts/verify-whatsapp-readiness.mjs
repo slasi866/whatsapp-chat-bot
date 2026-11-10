@@ -58,8 +58,7 @@ if (!tenantId) {
 }
 
 const result = await api(`/api/tenants/${encodeURIComponent(tenantId)}/readiness`, key);
-const required = ['configuration','meta_configuration','knowledge','provider','inbound','delivery','agent','quota'];
-const failed = required.filter((name) => !result.checks?.find((check) => check.key === name)?.ok);
+const failed = (result.checks ?? []).filter((check) => !check.ok).map((check) => check.key);
 console.log(JSON.stringify({ tenant_id: tenantId, ready: failed.length === 0, failed_checks: failed,
   checks: result.checks }, null, 2));
 if (failed.length) throw new Error(`WhatsApp live smoke belum lengkap: ${failed.join(', ')}`);

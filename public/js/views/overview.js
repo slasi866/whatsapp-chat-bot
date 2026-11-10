@@ -4,16 +4,17 @@ import { fmtNumber, fmtRelative } from '../core/format.js';
 import { pageHead } from '../components/shell.js';
 import { avatar } from '../components/avatar.js';
 import { badge, card, cardBody, cardHead, notice, quickAction, statTile } from '../components/ui.js';
-import { emptyState, skeletonCards, skeletonTable } from '../components/feedback.js';
+import { emptyState, skeletonCards } from '../components/feedback.js';
 import { tenantPath } from '../core/router.js';
-import { revealOnScroll, stagger } from '../core/motion.js';
+import { stagger } from '../core/motion.js';
 
 /**
- * Platform overview.
+ * Platform overview — kept lean.
  *
- * Everything here is derived from the two list endpoints an admin already has
- * access to, so the landing screen of the console costs the same two requests
- * the tenant list and beta queue would have cost anyway.
+ * The previous version showed five KPI tiles, four quick actions, beta
+ * requests, billing, and a health card. With one tenant and zero connected
+ * numbers that was a wall of zeroes. This version shows the three numbers
+ * that matter right now and the two things the owner actually needs to do.
  */
 
 export function skeleton() {
@@ -21,9 +22,7 @@ export function skeleton() {
     'div',
     {},
     pageHead('Ringkasan', 'Memuat...', [], 'Platform'),
-    skeletonCards(4),
-    h('div', { style: { height: '16px' } }),
-    skeletonTable(5, 4),
+    skeletonCards(3),
   );
 }
 
@@ -35,27 +34,16 @@ function greeting() {
   return 'Selamat malam';
 }
 
-/** New tenants per week over the last eight weeks, for the headline tile. */
-function signupSeries(tenants) {
-  const week = 7 * 86400;
-  const now = Date.now() / 1000;
-  const buckets = new Array(8).fill(0);
-  for (const tenant of tenants) {
-    const age = now - Number(tenant.created_at ?? 0);
-    const index = 7 - Math.floor(age / week);
-    if (index >= 0 && index < 8) buckets[index] += 1;
-  }
-  // A flat line says nothing; only draw once there is something to see.
-  return buckets.some((value) => value > 0) ? buckets : null;
-}
-
-function readiness(tenant) {
-  if (tenant.wa_verified_at) return badge('delivery teruji', 'success', true);
-  if (tenant.wa_phone_number_id && tenant.wa_token_set) return badge('perlu diuji', 'warn', true);
-  return badge('belum lengkap', 'danger');
-}
-
-function tenantTile(tenant) {
+function tenantTile(tenant, deviceInfo) {
+  const channel = tenant.channel ?? 'cloud';
+  const connected = channel === 'waha'
+    ? Boolean(tenant.waha_base_url && tenant.waha_session && tenant.waha_key_set)
+    : Boolean(tenant.wa_phone_number_id && tenant.wa_token_set);
+  const phoneNumber = deviceInfo?.number
+    ? `+${deviceInfo.number}`
+    : tenant.wa_phone_number_id
+      ? `ID ${tenant.wa_phone_number_id}`
+      : null;
   return h(
     'a',
     { class: 'tile', href: tenantPath(tenant.id, 'inbox') },
@@ -83,85 +71,76 @@ function tenantTile(tenant) {
       h(
         'div',
         { class: 'tile-metric' },
-        h('div', { class: 'k', text: 'Dibuat' }),
-        h('div', { class: 'v t-sm', text: fmtRelative(tenant.created_at) || '-' }),
+        h('div', { class: 'k', text: connected && phoneNumber ? 'Nomor WA' : 'Dibuat' }),
+        h('div', { class: 'v t-sm', text: connected && phoneNumber ? phoneNumber : fmtRelative(tenant.created_at) || '-' }),
       ),
     ),
     h(
       'div',
       { class: 'tile-foot' },
-      readiness(tenant),
+      connected
+        ? badge(channel === 'waha' ? 'WAHA' : 'Cloud API', 'success', true)
+        : badge('belum tersambung', 'danger'),
       badge(tenant.status, tenant.status === 'active' ? 'success' : null),
     ),
   );
 }
 
 export async function render({ isCurrent = () => true } = {}) {
-  const [tenantData, betaData, platform, billing] = await Promise.all([
+  const [tenantData, platform, deviceData] = await Promise.all([
     endpoints.listTenants({ limit: 50 }),
-    // The beta queue is a nice-to-have on this screen, never a blocker.
-    endpoints.betaRequests({ limit: 20 }).catch(() => ({ requests: [], total: 0 })),
     endpoints.platformLlm().catch(() => null),
-    endpoints.outstandingBilling().catch(() => ({ invoices: [], total: 0 })),
+    endpoints.wahaDevices().catch(() => ({ devices: [] })),
   ]);
   if (!isCurrent()) return h('div');
 
+  const numberByTenant = new Map(
+    (deviceData.devices ?? [])
+      .filter((d) => d.number)
+      .map((d) => [d.id, { number: d.number, pushName: d.push_name }]),
+  );
+
   const tenants = tenantData.tenants ?? [];
-  const requests = betaData.requests ?? [];
   const total = Number(tenantData.total ?? tenants.length);
   const active = Number(tenantData.active ?? 0);
-  const verified = Number(tenantData.verified ?? 0);
-  const quota = Number(tenantData.quota ?? 0);
-  const pending = requests.filter((request) => request.status === 'new').length;
-  const incomplete = tenants.filter((tenant) => !tenant.wa_verified_at).length;
+
+  const connected = tenants.filter((t) => {
+    const ch = t.channel ?? 'cloud';
+    return ch === 'waha'
+      ? Boolean(t.waha_base_url && t.waha_session && t.waha_key_set)
+      : Boolean(t.wa_phone_number_id && t.wa_token_set);
+  }).length;
 
   const kpis = h(
     'div',
     { class: 'grid cols stagger-lift' },
     statTile({
-      label: 'Company terdaftar',
+      label: 'Total company',
       value: fmtNumber(total),
       count: total,
       format: fmtNumber,
       iconName: 'building',
-      sub: `${fmtNumber(active)} aktif`,
-      series: signupSeries(tenants),
+      sub: `${fmtNumber(active)} sedang aktif`,
     }),
     statTile({
-      label: 'Delivery teruji',
-      value: fmtNumber(verified),
-      count: verified,
-      format: fmtNumber,
-      iconName: 'shield',
-      sub: total ? `${Math.round((verified / total) * 100)}% dari semua company` : 'belum ada company',
+      label: 'Nomor WhatsApp',
+      value: `${fmtNumber(connected)} / ${fmtNumber(total)}`,
+      iconName: 'inbox',
+      sub: connected === total && total > 0
+        ? 'Semua nomor sudah terhubung'
+        : `${fmtNumber(total - connected)} belum terhubung`,
       meter: {
-        percent: total ? (verified / total) * 100 : 0,
-        state: total && verified / total < 0.5 ? 'warn' : 'ok',
+        percent: total ? (connected / total) * 100 : 0,
+        state: total && connected < total ? 'warn' : 'ok',
       },
     }),
     statTile({
-      label: 'Kuota pesan terjual',
-      value: fmtNumber(quota),
-      count: quota,
-      format: fmtNumber,
-      iconName: 'zap',
-      sub: 'total kuota bulanan semua paket',
-    }),
-    statTile({
-      label: 'Tagihan belum dibayar',
-      value: `Rp ${fmtNumber(billing.total ?? 0)}`,
-      iconName: 'wallet',
-      sub: `${fmtNumber((billing.invoices ?? []).length)} tagihan terbuka`,
-      trend: (billing.invoices ?? []).length ? { label: 'perlu ditagih', direction: 'up' } : null,
-    }),
-    statTile({
-      label: 'Permintaan beta baru',
-      value: fmtNumber(pending),
-      count: pending,
-      format: fmtNumber,
-      iconName: 'target',
-      sub: `${fmtNumber(requests.length)} permintaan dimuat`,
-      trend: pending ? { label: 'perlu dihubungi', direction: 'up' } : null,
+      label: 'Model AI',
+      value: platform?.model || 'belum diatur',
+      iconName: 'sparkles',
+      sub: platform?.key_set
+        ? `${platform.provider} · siap dipakai`
+        : 'API key belum diisi',
     }),
   );
 
@@ -169,175 +148,39 @@ export async function render({ isCurrent = () => true } = {}) {
     'div',
     { class: 'grid cards stagger-lift' },
     quickAction({
+      href: '#/devices',
+      label: 'Hubungkan nomor WhatsApp',
+      sub: connected < total ? `${total - connected} company belum terhubung` : 'Semua nomor sudah terhubung',
+      iconName: 'inbox',
+    }),
+    quickAction({
       href: '#/tenants/new',
-      label: 'Onboarding company baru',
-      sub: 'Nomor WhatsApp, paket, dan key',
+      label: 'Tambah company baru',
+      sub: 'Daftarkan bisnis baru dan aktifkan bot-nya',
       iconName: 'plus',
     }),
-    quickAction({
-      href: '#/tenants',
-      label: 'Kelola semua tenant',
-      sub: `${fmtNumber(total)} company`,
-      iconName: 'building',
-    }),
-    quickAction({
-      href: '#/beta-requests',
-      label: 'Tindak lanjuti permintaan beta',
-      sub: pending ? `${pending} belum dihubungi` : 'semua sudah ditangani',
-      iconName: 'target',
-    }),
-    quickAction({
-      href: '#/platform',
-      label: 'Model & API key platform',
-      sub: platform
-        ? `${platform.provider} · ${platform.model || 'model belum diisi'} · key ${platform.source === 'console' ? 'dari console' : 'dari deployment'}`
-        : 'Atur provider dan key yang dipakai semua tenant',
-      iconName: 'key',
-    }),
   );
 
-  /**
-    * A client is at risk when the bot is about to stop answering or was never
-    * proven to deliver. Counting these is the difference between a dashboard
-    * and a to-do list.
-    */
-  const atRisk = tenants
-    .map((tenant) => {
-      const quota = Number(tenant.monthly_quota ?? 0);
-      const used = Number(tenant.used_this_month ?? 0);
-      const share = quota ? used / quota : 0;
-      const reasons = [];
-      if (tenant.status !== 'active') reasons.push('tenant nonaktif');
-      if (share >= 1) reasons.push('kuota habis');
-      else if (share >= 0.8) reasons.push(`kuota ${Math.round(share * 100)}%`);
-      if (!tenant.wa_verified_at) reasons.push('delivery belum teruji');
-      return { tenant, reasons };
-    })
-    .filter((entry) => entry.reasons.length)
-    .slice(0, 8);
-
-  const riskCard = card(
-    cardHead('Butuh perhatian', badge(`${atRisk.length}`, atRisk.length ? 'warn' : 'success')),
-    cardBody(
-      atRisk.length
-        ? h(
-            'div',
-            { class: 'col stagger', style: { gap: '10px' } },
-            atRisk.map(({ tenant, reasons }) =>
-              h(
-                'a',
-                { class: 'row', style: { gap: '10px' }, href: tenantPath(tenant.id, 'settings') },
-                avatar(tenant.name, tenant.id, true),
-                h(
-                  'div',
-                  { class: 'truncate' },
-                  h('div', { class: 'strong truncate', text: tenant.name }),
-                  h('div', { class: 't-xs faint truncate', text: reasons.join(' · ') }),
-                ),
-                h('span', { class: 'push' }, badge(reasons[0], reasons[0] === 'delivery belum teruji' ? 'warn' : 'danger')),
-              ),
-            ),
-          )
-        : emptyState({
-            iconName: 'check',
-            title: 'Semua company sehat',
-            message: 'Tidak ada kuota hampir habis, tenant nonaktif, atau delivery yang belum teruji.',
-          }),
-    ),
-  );
-
-  const recent = tenants.slice(0, 6);
-  const tenantGrid = recent.length
-    ? h('div', { class: 'grid cards stagger-lift' }, recent.map(tenantTile))
+  const tenantGrid = tenants.length
+    ? h('div', { class: 'grid cards stagger-lift' }, tenants.slice(0, 6).map((t) => tenantTile(t, numberByTenant.get(t.id))))
     : card(
         cardBody(
           emptyState({
             iconName: 'building',
             title: 'Belum ada company',
-            message: 'Buat tenant pertama untuk mulai menghubungkan nomor WhatsApp.',
+            message: 'Tambahkan company pertama untuk mulai menggunakan bot WhatsApp.',
           }),
         ),
       );
-
-  const betaCard = card(
-    cardHead('Permintaan beta terbaru', badge(`${fmtNumber(betaData.total ?? requests.length)} total`)),
-    cardBody(
-      requests.length
-        ? h(
-            'div',
-            { class: 'col stagger', style: { gap: '10px' } },
-            requests.slice(0, 6).map((request) =>
-              h(
-                'div',
-                { class: 'row', style: { gap: '10px' } },
-                avatar(request.company ?? request.name ?? '?', request.id, true),
-                h(
-                  'div',
-                  { class: 'truncate' },
-                  h('div', { class: 'strong truncate', text: request.company ?? '-' }),
-                  h('div', {
-                    class: 't-xs faint truncate',
-                    text: `${request.name ?? '-'} · ${request.contact ?? '-'}`,
-                  }),
-                ),
-                h(
-                  'span',
-                  { class: 'push row', style: { gap: '8px' } },
-                  request.created_at && h('span', { class: 't-xs faint', text: fmtRelative(request.created_at) }),
-                  badge(request.status ?? 'new', request.status === 'new' ? 'warn' : null),
-                ),
-              ),
-            ),
-          )
-        : emptyState({
-            iconName: 'target',
-            title: 'Belum ada permintaan',
-            message: 'Formulir di landing page akan mengisi daftar ini.',
-          }),
-    ),
-  );
-
-  const healthCard = card(
-    cardHead('Kesehatan platform'),
-    cardBody(
-      h(
-        'div',
-        { class: 'col', style: { gap: '12px' } },
-        h(
-          'div',
-          { class: 'row' },
-          h('span', { text: 'Company dengan delivery belum teruji' }),
-          h('span', { class: 'push strong num', text: fmtNumber(incomplete) }),
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h('span', { text: 'Company nonaktif' }),
-          h('span', { class: 'push strong num', text: fmtNumber(Math.max(0, total - active)) }),
-        ),
-        h(
-          'div',
-          { class: 'row' },
-          h('span', { text: 'Rata-rata kuota per company' }),
-          h('span', {
-            class: 'push strong num',
-            text: total ? fmtNumber(Math.round(quota / total)) : '-',
-          }),
-        ),
-        h('p', {
-          class: 't-sm faint',
-          text: 'Angka dihitung dari daftar tenant yang dimuat. Buka satu company untuk melihat pemakaian dan operasional detailnya.',
-        }),
-      ),
-    ),
-  );
 
   const node = h(
     'div',
     {},
     pageHead(
-      `${greeting()}, admin`,
-      'Ringkasan seluruh company yang berjalan di platform ini.',
+      `${greeting()}`,
+      connected > 0 && numberByTenant.size > 0
+        ? `${fmtNumber(total)} company · ${[...numberByTenant.values()].map((d) => `+${d.number}`).join(', ')} tersambung`
+        : `${fmtNumber(total)} company, ${fmtNumber(connected)} tersambung.`,
       [],
       'Platform',
     ),
@@ -346,26 +189,25 @@ export async function render({ isCurrent = () => true } = {}) {
           'div',
           { style: { marginBottom: '16px' } },
           notice(
-            'Platform belum punya API key model. Semua tenant yang tidak membawa key sendiri tidak akan bisa membalas. Buka Model & API key untuk mengisinya.',
+            'API key AI belum diisi — bot belum bisa membalas pesan. Silakan atur di menu Pengaturan.',
             'danger',
           ),
         )
       : null,
     kpis,
-    h('div', { class: 'section-title' }, h('h2', { text: 'Aksi cepat' })),
+    h('div', { class: 'section-title' }, h('h2', { text: 'Aksi' })),
     actions,
-    h(
+    tenants.length ? h(
       'div',
       { class: 'section-title' },
-      h('h2', { text: 'Company terbaru' }),
-      h('a', { class: 'btn btn--sm', href: '#/tenants' }, h('span', { class: 'btn-label', text: `Lihat semua (${fmtNumber(total)})` })),
-    ),
+      h('h2', { text: 'Daftar Company' }),
+      total > 6
+        ? h('a', { class: 'btn btn--sm', href: '#/tenants' }, h('span', { class: 'btn-label', text: `Lihat semua (${fmtNumber(total)})` }))
+        : null,
+    ) : null,
     tenantGrid,
-    h('div', { class: 'section-title' }, h('h2', { text: 'Antrean dan kesehatan' })),
-    h('div', { class: 'grid split' }, betaCard, h('div', { class: 'col', style: { gap: '16px' } }, riskCard, healthCard)),
   );
 
   for (const group of node.querySelectorAll('.stagger-lift, .stagger')) stagger(group);
-  revealOnScroll(node.querySelectorAll('.section-title'));
   return node;
 }

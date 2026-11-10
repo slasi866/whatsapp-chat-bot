@@ -99,7 +99,18 @@ function quotaBadge(tenant) {
   return null;
 }
 
+/**
+ * Whether this tenant's WhatsApp is actually wired up. What counts as wired up
+ * depends on the engine: Meta proves it with a delivery receipt, WAHA only
+ * ever proves it by an inbound message arriving, so it is judged on its own
+ * fields instead of Meta's.
+ */
 function waBadge(tenant) {
+  const channel = tenant.channel ?? 'cloud';
+  if (channel === 'waha') {
+    if (!(tenant.waha_base_url && tenant.waha_session && tenant.waha_key_set)) return badge('WAHA belum diisi', 'danger');
+    return tenant.wa_test_received_at ? badge('WAHA aktif', 'success', true) : badge('WAHA perlu diuji', 'warn', true);
+  }
   if (tenant.wa_verified_at) return badge('delivery teruji', 'success', true);
   if (tenant.wa_phone_number_id && tenant.wa_token_set) return badge('perlu diuji', 'warn', true);
   return badge('belum lengkap', 'danger');
@@ -349,10 +360,10 @@ export async function render({ isCurrent = () => true } = {}) {
       if (!rows.length) {
         return emptyCard({
           iconName: 'building',
-          title: trash ? 'Tidak ada tenant terhapus' : 'Tidak ada tenant',
+          title: trash ? 'Tidak ada company yang dihapus' : 'Belum ada company',
           message: trash
-            ? 'Tenant yang dihapus muncul di sini selama 30 hari sebelum dibersihkan permanen.'
-            : 'Buat tenant atau ubah pencarian.',
+            ? 'Company yang dihapus muncul di sini selama 30 hari sebelum dihapus permanen.'
+            : 'Tambahkan company baru atau ubah pencarian.',
         });
       }
       if (trash) {
@@ -421,9 +432,9 @@ export async function render({ isCurrent = () => true } = {}) {
     'div',
     {},
     pageHead(
-      'Daftar tenant',
-      'Status konfigurasi dan delivery terakhir per company.',
-      [layoutToggle, trashButton, diagnosticsButton(), h('a', { class: 'btn btn--primary', href: '#/tenants/new', text: '+ Tenant baru' })],
+      'Daftar Company',
+      'Semua bisnis yang menggunakan bot WhatsApp, beserta statusnya.',
+      [layoutToggle, trashButton, diagnosticsButton(), h('a', { class: 'btn btn--primary', href: '#/tenants/new', text: '+ Company baru' })],
       'Platform',
     ),
     bulkBar,

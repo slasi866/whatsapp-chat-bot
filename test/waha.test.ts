@@ -7,9 +7,15 @@ describe('chat ids', () => {
     expect(chatId('+62 813-8962-3746')).toBe('6281389623746@c.us');
   });
 
+  it('preserves and recognizes WhatsApp LID addresses', () => {
+    expect(chatId('266017607553108@lid')).toBe('266017607553108@lid');
+    expect(chatId('266017607553108')).toBe('266017607553108@lid');
+  });
+
   it('reads the number back out of one', () => {
     expect(phoneFromChatId('6281389623746@c.us')).toBe('6281389623746');
     expect(phoneFromChatId('6281389623746')).toBe('6281389623746');
+    expect(phoneFromChatId('266017607553108@lid')).toBe('266017607553108@lid');
   });
 });
 

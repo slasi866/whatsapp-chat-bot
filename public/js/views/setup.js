@@ -19,45 +19,72 @@ import { skeletonTable } from '../components/feedback.js';
 const STEPS = [
   {
     key: 'whatsapp',
-    title: 'Sambungkan nomor WhatsApp',
-    body: 'Klik tombol Facebook di Pengaturan, masukkan nomor bisnis Anda, lalu masukkan kode OTP. Anda tidak perlu menyentuh token apa pun.',
-    done: 'Nomor WhatsApp sudah tersambung.',
+    title: 'Hubungkan nomor WhatsApp',
+    body: 'Sambungkan nomor WhatsApp bisnis Anda supaya bot bisa menerima dan membalas pesan.',
+    done: 'Nomor WhatsApp sudah terhubung.',
     view: 'settings',
-    action: 'Sambungkan sekarang',
+    action: 'Hubungkan sekarang',
   },
   {
     key: 'knowledge',
-    title: 'Isi knowledge base',
-    body: 'Unggah daftar layanan, harga, jam buka, dan alamat. Bot hanya menjawab dari dokumen ini, jadi semakin lengkap semakin jarang ia menyerah.',
-    done: 'Dokumen sudah terbaca bot.',
+    title: 'Lengkapi info bisnis',
+    body: 'Masukkan info layanan, harga, jam buka, alamat, dan lainnya. Bot menjawab berdasarkan info ini — semakin lengkap, semakin bagus jawabannya.',
+    done: 'Info bisnis sudah diisi.',
     view: 'kb',
-    action: 'Unggah dokumen',
+    action: 'Isi info bisnis',
   },
   {
     key: 'tested',
-    title: 'Uji jawaban bot',
-    body: 'Tanya seperti customer di menu Coba bot. Tidak ada pesan yang terkirim ke siapa pun. Kalau jawabannya meleset, perbaiki dokumennya lalu ulangi.',
-    done: 'Bot sudah diuji dan menjawab.',
+    title: 'Coba tanya ke bot',
+    body: 'Tes bot dengan bertanya seperti pelanggan. Pesan ini tidak terkirim ke siapa pun. Kalau jawabannya kurang pas, perbaiki info bisnisnya.',
+    done: 'Bot sudah diuji dan bisa menjawab.',
     view: 'sandbox',
     action: 'Coba bot',
   },
   {
     key: 'agent',
-    title: 'Siapkan penanganan manusia',
-    body: 'Isi nomor agent yang dihubungi saat bot menyerah, dan pastikan paket Anda masih punya kuota pesan.',
-    done: 'Nomor agent terisi dan kuota tersedia.',
+    title: 'Siapkan nomor tim Anda',
+    body: 'Masukkan nomor HP yang dihubungi saat bot butuh bantuan manusia, dan pastikan kuota pesan masih tersedia.',
+    done: 'Nomor tim sudah diisi dan kuota tersedia.',
     view: 'settings',
-    action: 'Isi nomor agent',
+    action: 'Isi nomor tim',
   },
   {
     key: 'live',
-    title: 'Tes dari WhatsApp asli',
-    body: 'Kirim pesan ke nomor bisnis Anda dari HP lain, lalu lihat balasannya masuk di Inbox. Setelah ini, bot siap melayani customer.',
-    done: 'Pesan asli sudah pernah diterima.',
+    title: 'Tes langsung dari WhatsApp',
+    body: 'Kirim pesan ke nomor bisnis Anda dari HP lain, lalu cek balasannya di Pesan masuk. Setelah ini, bot siap melayani pelanggan.',
+    done: 'Pesan pertama sudah diterima.',
     view: 'inbox',
-    action: 'Buka Inbox',
+    action: 'Lihat pesan masuk',
   },
 ];
+
+/**
+ * Step one is the only step that differs per engine. Meta is connected with a
+ * Facebook login, WAHA by scanning a QR on your own server; telling a WAHA
+ * client to "klik tombol Facebook" sent them looking for a button that is not
+ * on their screen.
+ */
+const CONNECT = {
+  cloud: {
+    title: 'Hubungkan nomor WhatsApp',
+    body: 'Sambungkan nomor WhatsApp bisnis Anda lewat Facebook. Prosesnya cepat dan tidak perlu pengaturan teknis.',
+    done: 'Nomor WhatsApp sudah terhubung.',
+    action: 'Hubungkan sekarang',
+  },
+  waha: {
+    title: 'Hubungkan nomor WhatsApp',
+    body: 'Siapkan HP dengan nomor bisnis Anda. Tim kami akan membantu menghubungkannya — prosesnya sekitar 1 menit, Anda cukup scan QR dari HP.',
+    done: 'Nomor WhatsApp sudah terhubung.',
+    action: 'Lihat status nomor',
+  },
+};
+
+/** The five steps as this tenant sees them, with step one matched to its engine. */
+function stepsFor(channel) {
+  const connect = CONNECT[channel] ?? CONNECT.cloud;
+  return STEPS.map((step) => (step.key === 'whatsapp' ? { ...step, ...connect } : step));
+}
 
 /** The five steps, mapped from the readiness checks the server returns. */
 function progress(checks) {
@@ -87,11 +114,12 @@ export async function render({ isCurrent = () => true } = {}) {
   }
   if (!isCurrent()) return h('div');
 
+  const steps = stepsFor(data.channel);
   const done = progress(data.checks);
-  const finished = STEPS.filter((step) => done[step.key]).length;
-  const next = STEPS.findIndex((step) => !done[step.key]);
+  const finished = steps.filter((step) => done[step.key]).length;
+  const next = steps.findIndex((step) => !done[step.key]);
 
-  const rows = STEPS.map((step, index) => {
+  const rows = steps.map((step, index) => {
     const isDone = done[step.key];
     const isNext = index === next;
     return card(
@@ -144,9 +172,9 @@ export async function render({ isCurrent = () => true } = {}) {
       'div',
       { class: 'col', style: { gap: '16px' } },
       data.ready
-        ? notice('Semua langkah selesai. Bot Anda sudah melayani customer, dan halaman ini hanya jadi pengingat.', 'success')
+        ? notice('Semua langkah selesai! Bot Anda sudah aktif dan siap melayani pelanggan.', 'success')
         : notice(
-            `Selesai ${finished} dari ${STEPS.length} langkah. Kerjakan berurutan dari atas; tiap langkah punya tombolnya sendiri.`,
+            `${finished} dari ${steps.length} langkah sudah selesai. Ikuti urutan dari atas ke bawah.`,
             'info',
           ),
       ...rows,
@@ -158,15 +186,23 @@ export async function render({ isCurrent = () => true } = {}) {
             { class: 'col', style: { gap: '8px' } },
             h('p', {
               class: 'muted t-sm',
-              text: 'Selama nomor WhatsApp belum tersambung, bot tetap bisa dicoba di menu Coba bot tanpa mengirim pesan ke siapa pun.',
+              text: 'Meski nomor belum terhubung, Anda tetap bisa mencoba bot di menu "Coba bot" — pesan tidak terkirim ke siapa pun.',
             }),
-            h('a', {
-              class: 'btn btn--sm',
-              href: '/panduan/',
-              target: '_blank',
-              rel: 'noopener',
-              text: 'Buka panduan sambungan WhatsApp',
-            }),
+            // The written guide covers the Meta route only, so a WAHA tenant
+            // is sent to the one screen that actually connects their number.
+            data.channel === 'waha'
+              ? button({
+                  label: 'Buka halaman scan QR',
+                  size: 'sm',
+                  onClick: () => go(tenantPath(tenantId, 'settings')),
+                })
+              : h('a', {
+                  class: 'btn btn--sm',
+                  href: '/panduan/',
+                  target: '_blank',
+                  rel: 'noopener',
+                  text: 'Buka panduan sambungan WhatsApp',
+                }),
           ),
         ),
       ),
@@ -176,7 +212,7 @@ export async function render({ isCurrent = () => true } = {}) {
   return h(
     'div',
     {},
-    pageHead('Mulai di sini', 'Lima langkah dari nol sampai bot melayani customer.'),
+    pageHead('Mulai di sini', 'Ikuti 5 langkah ini supaya bot siap melayani pelanggan.'),
     slot,
   );
 }

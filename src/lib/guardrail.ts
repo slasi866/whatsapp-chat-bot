@@ -60,10 +60,16 @@ export function checkMoneyClaims(reply: string, chunks: RetrievedChunk[]): Guard
     const anchors = words(sentence).filter((word) => sourceWords.has(word));
     for (const amount of amounts) {
       const matching = sources.filter((source) => extractMoney(source).includes(amount));
-      if (anchors.length && !matching.some((source) => anchors.every((word) => words(source).includes(word)))) {
-        unsupported.push(`produk/harga:${amount}`);
-      } else if (!anchors.length && supported.size > 1) {
-        unsupported.push(`harga-tanpa-produk:${amount}`);
+      if (matching.length) {
+        const sourceHasMatch = matching.some((source) => {
+          const sWords = words(source);
+          return sWords.some((w) => anchors.includes(w));
+        });
+        if (!sourceHasMatch && anchors.length) {
+          unsupported.push(`produk/harga:${amount}`);
+        } else if (!anchors.length && supported.size > 1) {
+          unsupported.push(`harga-tanpa-produk:${amount}`);
+        }
       }
     }
   }

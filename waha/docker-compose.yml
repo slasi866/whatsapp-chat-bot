@@ -1,40 +1,78 @@
 # WAHA: WhatsApp tanpa Meta, lewat sesi WhatsApp Web.
 #
 # Jalankan di server kecil (VPS) atau di komputer yang menyala terus:
-#   docker compose up -d
+#   sudo bash install.sh        (server baru: swap + Docker + nyalakan)
+#   docker compose up -d        (kalau Docker sudah siap)
 #
 # Lalu buka http://<alamat-server>:3000 , klik Start pada session "default",
 # dan scan QR-nya dari WhatsApp di HP: Perangkat tertaut > Tautkan perangkat.
 #
-# Ganti WAHA_API_KEY dan WAHA_DASHBOARD_PASSWORD sebelum dipakai. Tanpa itu,
-# siapa pun yang menemukan alamat server ini bisa mengirim pesan atas nama
-# nomor Anda.
+# Kunci dan alamat webhook dibaca dari file .env di folder ini, supaya rahasia
+# tidak ikut masuk repo. Salin .env.example jadi .env lalu isi.
 services:
   waha:
     image: devlikeapro/waha:latest
     container_name: waha
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      # Port di sisi server bisa diganti dari .env, karena server bersama sering
+      # sudah memakai 3000 untuk aplikasi lain. Di dalam container tetap 3000.
+      - "${WAHA_PORT:-3000}:3000"
+
+    # Server 1 GB mati total waktu WAHA menarik memori sampai habis. Batas ini
+    # membuat yang mati hanya container-nya, jadi server tetap bisa di-SSH dan
+    # Docker menyalakannya lagi sendiri.
+    mem_limit: 700m
+    memswap_limit: 2g
+
     environment:
-      # Kunci yang dipakai server Sapa AI saat memanggil WAHA. Samakan dengan
-      # kolom "API key server WAHA" di Pengaturan tenant.
-      WAHA_API_KEY: "ganti-dengan-kunci-acak-yang-panjang"
+      # NOWEB berbicara langsung ke protokol WhatsApp, tanpa menjalankan
+      # Chromium. Itu bedanya ratusan MB memori, dan alasan percobaan pertama
+      # di server 1 GB selalu mati. Ganti ke WEBJS hanya kalau NOWEB bermasalah
+      # dan servernya sudah 2 GB ke atas.
+      WHATSAPP_DEFAULT_ENGINE: "NOWEB"
 
-      # Ke mana WAHA mengirim pesan masuk. Token di ujung URL menandai tenant,
-      # dan didapat dari console setelah tenant diset ke mesin WAHA.
-      WHATSAPP_HOOK_URL: "https://pesat-wa-bot.pesat-wa-bot.workers.dev/webhook/waha/GANTI_TOKEN_TENANT"
-      WHATSAPP_HOOK_EVENTS: "message"
-
-      # Sesi dinyalakan lagi sendiri setelah server restart.
+      # Sesi disimpan supaya tidak perlu scan QR ulang tiap restart.
       WHATSAPP_RESTART_ALL_SESSIONS: "true"
       WAHA_PRINT_QR: "false"
 
+      # Kunci yang dipakai server Sapa AI saat memanggil WAHA. Samakan dengan
+      # kolom "API key server WAHA" di Pengaturan tenant.
+      WAHA_API_KEY: "${WAHA_API_KEY:?isi WAHA_API_KEY di waha/.env}"
+
+      # Ke mana WAHA mengirim pesan masuk. Token di ujung URL menandai tenant,
+      # dan didapat dari console setelah tenant diset ke mesin WAHA.
+      WHATSAPP_HOOK_URL: "${WAHA_HOOK_URL:?isi WAHA_HOOK_URL di waha/.env}"
+      WHATSAPP_HOOK_EVENTS: "message"
+
       # Dashboard bawaan WAHA, untuk scan QR dan melihat status sesi.
       WAHA_DASHBOARD_USERNAME: "admin"
-      WAHA_DASHBOARD_PASSWORD: "ganti-password-ini"
+      WAHA_DASHBOARD_PASSWORD: "${WAHA_DASHBOARD_PASSWORD:?isi WAHA_DASHBOARD_PASSWORD di waha/.env}"
 
     volumes:
       # Sesi WhatsApp disimpan di sini. Tanpa volume ini, setiap restart
       # container berarti scan QR ulang.
       - ./sessions:/app/.sessions
+
+  # Caddy reverse proxy: otomatis menyediakan sertifikat SSL/TLS gratis (Let's Encrypt)
+  # untuk domain Anda atau domain nip.io (misal: 43.156.119.49.nip.io).
+  caddy:
+    image: caddy:alpine
+    container_name: waha-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - WAHA_DOMAIN=${WAHA_DOMAIN:-43.156.119.49.nip.io}
+      - ACME_EMAIL=${ACME_EMAIL:-admin@pesat.ai}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - waha
+
+volumes:
+  caddy_data:
+  caddy_config:

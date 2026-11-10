@@ -9,7 +9,6 @@ import { recordReceipt } from '../lib/outbox';
 import { nowSeconds } from '../lib/ids';
 import { whatsappClientFor } from '../lib/channel';
 import { phoneFromChatId } from '../lib/waha';
-import { type FonnteInbound, readFonnteInbound } from '../lib/fonnte';
 
 const webhook = new Hono<{ Bindings: Env }>();
 
@@ -249,50 +248,6 @@ webhook.post('/waha/:token', async (c) => {
       try { c.executionCtx.waitUntil(instantAck(c.env, tenant, [job])); }
       catch { await instantAck(c.env, tenant, [job]); }
     }
-  }
-  return c.text('OK', 200);
-});
-
-/** Names the tenant behind an unguessable webhook token. */
-async function tokenTenant(env: Env, token: string): Promise<Tenant | null> {
-  if (!token || token.length < 16) return null;
-  return env.DB.prepare('SELECT * FROM tenants WHERE waha_hook_token = ? AND deleted_at IS NULL')
-    .bind(token).first<Tenant>();
-}
-
-/**
- * Inbound from Fonnte. Like WAHA it signs nothing, so the tenant is named by
- * the unguessable token in the path and everything after that is the shared
- * pipeline: store, queue, acknowledge.
- */
-webhook.post('/fonnte/:token', async (c) => {
-  const tenant = await tokenTenant(c.env, c.req.param('token'));
-  if (!tenant) return c.text('Forbidden', 403);
-
-  // Fonnte posts a form by default and JSON when configured; accept either.
-  const contentType = c.req.header('content-type') ?? '';
-  const body = contentType.includes('application/json')
-    ? await c.req.json<FonnteInbound>().catch(() => null)
-    : Object.fromEntries(await c.req.formData().then((form) => form.entries()).catch(() => [])) as FonnteInbound;
-
-  const message = readFonnteInbound(body);
-  if (!message) return c.text('OK', 200);
-
-  const job: InboundJob = {
-    tenantId: tenant.id,
-    phoneNumberId: 'fonnte',
-    waMessageId: message.id,
-    from: message.from,
-    contactName: message.name,
-    text: message.text,
-    timestamp: nowSeconds(),
-    ...(message.mediaType ? { mediaType: message.mediaType } : {}),
-  };
-
-  if (await storeInboundJob(c.env, job)) {
-    await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
-      .bind(nowSeconds(), tenant.id).run();
-    await enqueueJob(c.env, job);
   }
   return c.text('OK', 200);
 });

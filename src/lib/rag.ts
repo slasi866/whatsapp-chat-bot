@@ -251,6 +251,27 @@ export async function deleteDocument(
 }
 
 /**
+ * Retrieves general overview passages (from ready documents) when a customer asks
+ * broad conversational or introductory questions that don't match specific product terms.
+ */
+export async function getOverviewChunks(
+  env: Env,
+  tenantId: string,
+  limit = 4,
+): Promise<RetrievedChunk[]> {
+  const rows = await env.DB.prepare(
+    `SELECT c.id, c.text, d.title
+     FROM chunks c JOIN documents d ON d.id = c.document_id
+     WHERE c.tenant_id = ? AND c.active = 1 AND d.status = 'ready'
+     ORDER BY d.created_at ASC, c.ordinal ASC LIMIT ?`,
+  )
+    .bind(tenantId, limit)
+    .all<{ id: string; text: string; title: string }>();
+
+  return rows.results.map((r) => ({ text: r.text, title: r.title, score: 0.5 }));
+}
+
+/**
  * Retrieves the passages most relevant to a customer question. The tenant_id
  * metadata filter is the tenancy boundary: without it one customer's bot
  * could answer from another customer's documents.
@@ -260,7 +281,7 @@ export async function retrieve(
   tenantId: string,
   query: string,
   topK = 5,
-  minScore = 0.4,
+  minScore = 0.32,
 ): Promise<RetrievedChunk[]> {
   const [vector] = await embed(env, [query], tenantId);
   if (!vector) return [];

@@ -7,11 +7,11 @@
     <title>Panduan: Hubungkan WhatsApp dalam 1 Menit &middot; Sapa AI</title>
     <meta
       name="description"
-      content="Panduan langkah demi langkah untuk menghubungkan nomor WhatsApp bisnis via 1-Klik Facebook Login resmi Meta. Cepat, instan, tanpa developer console."
+      content="Panduan menghubungkan nomor WhatsApp ke Sapa AI: scan QR sekali, atau jalur resmi lewat Meta."
     />
     <meta name="theme-color" content="#00b3c7" />
     <meta property="og:title" content="Panduan: Hubungkan WhatsApp dalam 1 Menit" />
-    <meta property="og:description" content="Koneksi resmi via Facebook Login popup, tanpa perlu bikin app developer." />
+    <meta property="og:description" content="Scan QR sekali, atau sambungkan nomor resmi lewat Meta." />
     <meta property="og:image" content="/img/logo.svg" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/img/logo-mark.svg" />
@@ -49,95 +49,120 @@
       <a class="back-link" href="/">&larr; Kembali ke beranda</a>
     </div>
 
-    <!-- Beginner guide: 1-click WhatsApp Embedded Signup -->
+    <!-- Two ways in: scan a QR, or the official Meta route. -->
     <section class="section section--first" id="panduan">
       <div class="wrap">
         <div class="section-head reveal">
-          <span class="eyebrow"><i class="dot"></i> Panduan Resmi 1-Klik</span>
-          <h2>Hubungkan nomor WhatsApp dalam 1 menit</h2>
+          <span class="eyebrow"><i class="dot"></i> Panduan menyambungkan nomor</span>
+          <h2>Dua cara menghubungkan nomor WhatsApp</h2>
           <p class="section-lead">
-            Tidak perlu repot membuka Meta for Developers, tidak perlu membuat App, dan tidak perlu menyalin token teknis.
-            Semua proses dilakukan langsung lewat popup resmi <strong>Facebook Login (Meta Embedded Signup)</strong>.
+            Cara cepat: scan QR sekali dari HP, selesai dalam satu menit, tanpa akun Meta dan tanpa
+            menunggu persetujuan siapa pun. Cara resmi: nomor didaftarkan ke WhatsApp Business lewat
+            Meta. Keduanya memakai console yang sama; yang berbeda hanya langkah menyambungkan nomornya.
           </p>
         </div>
 
         <div class="guide-grid">
           <aside class="guide-side reveal">
-            <h3>Yang Anda butuhkan</h3>
-            <ul class="guide-check">
-              <li>Akun Facebook biasa milik Anda atau bisnis Anda.</li>
-              <li>
-                Satu nomor HP yang akan dijadikan nomor WhatsApp resmi bot (bisa nomor baru atau nomor WhatsApp Business yang sudah ada).
-              </li>
-              <li>HP aktif untuk menerima kode SMS OTP 6 digit dari Meta.</li>
-            </ul>
-
-            <h3>Keunggulan cara ini</h3>
+            <h3>Mana yang cocok untuk Anda</h3>
             <dl class="guide-terms">
-              <dt>Resmi & Aman</dt>
-              <dd>Menggunakan API resmi Meta Cloud API tanpa risiko banned.</dd>
-              <dt>Tanpa Token Manual</dt>
-              <dd>Token dan webhook tersambung otomatis secara aman di belakang layar.</dd>
-              <dt>Selesai 1 Menit</dt>
-              <dd>Cukup login, verifikasi OTP, dan bot langsung siap membalas pelanggan.</dd>
+              <dt>Scan QR</dt>
+              <dd>
+                Siap dalam satu menit, tanpa biaya per pesan. Tidak resmi: nomor bisa diblokir WhatsApp
+                kalau dipakai mengirim pesan massal. Cocok untuk mulai dan untuk uji coba.
+              </dd>
+              <dt>WhatsApp resmi (Meta)</dt>
+              <dd>
+                Aman dari pemblokiran dan bisa pakai centang hijau, tapi butuh akun Meta, verifikasi
+                bisnis, dan biaya per percakapan dari Meta.
+              </dd>
             </dl>
+
+            <h3>Yang perlu disiapkan</h3>
+            <ul class="guide-check">
+              <li>Satu nomor WhatsApp khusus untuk bot, bukan nomor pribadi.</li>
+              <li>HP yang memegang nomor itu, untuk scan QR atau menerima SMS.</li>
+              <li>API key console dari kami, untuk masuk ke Sapa Studio.</li>
+            </ul>
           </aside>
 
           <div class="guide-steps-wrap reveal">
+            <h3>Cara 1 &mdash; Scan QR</h3>
             <ol class="guide-list">
               <li>
                 <h3>Buka Pengaturan di Sapa Studio</h3>
                 <p>
-                  Masuk ke <a href="/app/">Sapa Studio</a> dengan API key Anda, lalu buka menu 
+                  Masuk ke <a href="/app/">Sapa Studio</a> dengan API key Anda, lalu buka
                   <strong>Pengaturan &rsaquo; Sambungan WhatsApp</strong>.
                 </p>
               </li>
-
               <li>
-                <h3>Klik tombol "Hubungkan WhatsApp via Facebook"</h3>
+                <h3>Klik "Sambungkan nomor"</h3>
                 <p>
-                  Klik tombol biru <strong>Hubungkan WhatsApp via Facebook</strong>. Jendela popup resmi dari Meta/Facebook akan otomatis terbuka.
+                  QR akan muncul di halaman itu dalam beberapa detik. QR-nya menyegarkan diri sendiri
+                  selama halaman terbuka, jadi tidak perlu terburu-buru.
+                </p>
+              </li>
+              <li>
+                <h3>Scan dari WhatsApp di HP</h3>
+                <p>
+                  Buka WhatsApp di HP yang memegang nomor bot, masuk ke
+                  <strong>Perangkat tertaut &rsaquo; Tautkan perangkat</strong>, lalu arahkan kamera ke QR tadi.
                 </p>
                 <p class="guide-hint">
-                  Pastikan browser Anda tidak memblokir popup. Jika popup tidak muncul, izinkan popup untuk domain ini.
+                  Jangan pakai nomor pribadi. Semua chat pribadi yang masuk ke nomor itu akan dijawab bot.
+                  Chat grup sudah dikecualikan.
                 </p>
               </li>
-
               <li>
-                <h3>Pilih Akun Bisnis & Masukkan Nomor HP</h3>
+                <h3>Status berubah menjadi tersambung</h3>
                 <p>
-                  Di dalam jendela Facebook:
-                </p>
-                <ul>
-                  <li>Pilih atau buat profil bisnis Meta Anda.</li>
-                  <li>Ketik nama tampilan bisnis yang ingin dilihat oleh pelanggan di WhatsApp.</li>
-                  <li>Masukkan nomor HP yang ingin Anda sambungkan ke chatbot.</li>
-                </ul>
-              </li>
-
-              <li>
-                <h3>Verifikasi Kode SMS OTP</h3>
-                <p>
-                  Meta akan mengirimkan 6 digit kode verifikasi via SMS ke nomor HP tersebut.
-                  Ketik kode tersebut di jendela popup, lalu klik <strong>Selesai</strong>.
+                  Nomor dan nama akun akan tampil di kartu yang sama. Mulai saat itu bot menerima dan
+                  membalas pesan customer. Kalau nanti perlu ganti nomor, tombolnya ada di kartu itu juga.
                 </p>
               </li>
+            </ol>
 
+            <h3>Cara 2 &mdash; WhatsApp resmi lewat Meta</h3>
+            <ol class="guide-list">
               <li>
-                <h3>Selesai! Status Berubah "WhatsApp Terhubung"</h3>
+                <h3>Buka Pengaturan di Sapa Studio</h3>
                 <p>
-                  Jendela popup akan tertutup sendiri. Status di Sapa Studio akan langsung berubah menjadi
-                  <strong>WhatsApp Terhubung</strong> (hijau). Sekarang bot Anda sudah resmi aktif dan siap menjawab chat pelanggan!
+                  Di kartu <strong>Sambungan WhatsApp</strong>, klik tombol
+                  <strong>Hubungkan WhatsApp via Facebook</strong>. Popup resmi Meta akan terbuka.
+                </p>
+                <p class="guide-hint">
+                  Kalau popup tidak muncul, izinkan popup untuk domain ini di browser Anda.
+                </p>
+              </li>
+              <li>
+                <h3>Pilih profil bisnis dan masukkan nomor</h3>
+                <p>
+                  Di dalam jendela Meta: pilih atau buat profil bisnis, isi nama tampilan yang dilihat
+                  customer, lalu masukkan nomor yang akan disambungkan.
+                </p>
+              </li>
+              <li>
+                <h3>Verifikasi kode SMS</h3>
+                <p>
+                  Meta mengirim 6 digit kode ke nomor tersebut. Ketik kodenya di popup, lalu klik Selesai.
+                </p>
+              </li>
+              <li>
+                <h3>Status berubah "WhatsApp Terhubung"</h3>
+                <p>
+                  Popup tertutup sendiri dan status di Studio berubah hijau. Token dan webhook terpasang
+                  otomatis; Anda tidak perlu menyalin apa pun.
                 </p>
               </li>
             </ol>
 
             <div class="guide-trouble">
-              <h3>Opsi Khusus Pengembang (Nomor Uji Coba Manual)</h3>
+              <h3>Catatan</h3>
               <p>
-                Bagi developer yang ingin menggunakan nomor sandbox Meta Developer secara manual:
-                di kartu Sambungan WhatsApp, buka menu lipat <em>"Opsi Pengembang: Input Token Meta Secara Manual"</em>.
-                Di sana Anda dapat memasukkan Phone Number ID dan Access Token uji coba seperti biasa.
+                Jalur mana yang dipakai sebuah akun ditentukan oleh kami saat menyiapkan akun Anda, jadi
+                di layar Anda hanya muncul langkah yang berlaku. Kalau ingin pindah jalur, hubungi kami &mdash;
+                nomornya perlu disambungkan ulang.
               </p>
             </div>
 

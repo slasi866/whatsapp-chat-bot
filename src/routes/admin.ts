@@ -22,10 +22,12 @@ import { commercialChanges, recordAudit } from '../lib/audit';
 import { simulateAdvisor, simulateReply } from '../lib/sandbox';
 import { appendMessage, setConversationStatus } from '../lib/conversations';
 import { createWhatsAppClient, isWithinServiceWindow } from '../lib/whatsapp';
+import { channelReady } from '../lib/channel';
 import type { Conversation } from '../types';
 import { dispatchOutbound, queueReply, type Outbound } from '../lib/outbox';
 import { recordEvent } from '../lib/operations';
 import operations from './operations';
+import { wahaConfig } from '../lib/waha';
 
 const admin = new Hono<{ Bindings: Env; Variables: AuthVars }>();
 
@@ -37,6 +39,7 @@ const admin = new Hono<{ Bindings: Env; Variables: AuthVars }>();
 admin.use('/me', authenticate);
 admin.use('/tenants', authenticate);
 admin.use('/tenants-setup', authenticate);
+admin.use('/waha-devices', authenticate);
 admin.use('/tenants/*', authenticate);
 admin.use('/diagnostics/*', authenticate);
 admin.use('/providers', authenticate);
@@ -182,8 +185,8 @@ function validateTenantFields(
     return 'objective harus penjualan atau layanan';
   }
 
-  if ('channel' in body && !['cloud', 'waha', 'fonnte'].includes(String(body.channel))) {
-    return 'channel harus cloud, waha, atau fonnte';
+  if ('channel' in body && !['cloud', 'waha'].includes(String(body.channel))) {
+    return 'channel harus cloud atau waha';
   }
   if (str(body.waha_base_url) && !/^https?:\/\/[^\s]+$/.test(str(body.waha_base_url) as string)) {
     return 'waha_base_url harus URL http atau https';
@@ -430,8 +433,13 @@ admin.patch('/tenants/:tenantId', requireTenantAccess, async (c) => {
 
   // Commercial fields are admin-only, so a tenant sending them gets told why
   // rather than the misleading "no editable fields supplied".
+  //
+  // The engine fields are admin-only for a sharper reason: the stored WAHA key
+  // is sent as X-Api-Key to whatever base URL the tenant row names. A tenant
+  // allowed to rewrite that address could point it at a host they control and
+  // be handed the key that sends as every tenant on our server.
   if (c.get('role') !== 'admin') {
-    const forbidden = ['plan', 'monthly_quota', 'status', 'monthly_revenue','input_cost_per_million','output_cost_per_million','embedding_cost_per_million'].filter((field) => field in body);
+    const forbidden = ['plan', 'monthly_quota', 'status', 'monthly_revenue','input_cost_per_million','output_cost_per_million','embedding_cost_per_million','channel','waha_base_url','waha_session','waha_api_key'].filter((field) => field in body);
     if (forbidden.length) {
       return c.json(
         { error: `${forbidden.join(', ')} hanya bisa diubah oleh admin platform` },
@@ -463,12 +471,7 @@ admin.patch('/tenants/:tenantId', requireTenantAccess, async (c) => {
     sets.push('waha_key_enc = ?');
     values.push(supplied ? await encryptSecret(supplied, c.env.ENCRYPTION_KEY) : null);
   }
-  if ('fonnte_token' in body) {
-    const supplied = str(body.fonnte_token);
-    sets.push('fonnte_token_enc = ?');
-    values.push(supplied ? await encryptSecret(supplied, c.env.ENCRYPTION_KEY) : null);
-  }
-  if (['waha', 'fonnte'].includes(str(body.channel) ?? '') && !tenant.waha_hook_token) {
+  if (str(body.channel) === 'waha' && !tenant.waha_hook_token) {
     sets.push('waha_hook_token = ?');
     values.push(crypto.randomUUID().replace(/-/g, ''));
   }
@@ -782,6 +785,134 @@ admin.post('/tenants/:tenantId/documents', requireTenantAccess, async (c) => {
   );
 });
 
+/**
+ * AI Auto-Research: user supplies a brand name, URL, or brief notes,
+ * and the AI researches/synthesizes structured knowledge base documents automatically.
+ */
+admin.post('/tenants/:tenantId/documents/auto-research', requireTenantAccess, async (c) => {
+  const tenantId = c.req.param('tenantId');
+  const tenant = await loadTenant(c.env, tenantId);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+
+  const body = await c.req.json<Record<string, unknown>>().catch((): Record<string, unknown> => ({}));
+  const query = str(body.query)?.trim();
+  const rawUrl = str(body.url)?.trim();
+  if (!query && !rawUrl) {
+    return c.json({ error: 'Masukkan nama brand, URL website, atau deskripsi bisnis untuk diriset.' }, 400);
+  }
+
+  // Extract URL from explicit field or search inside query
+  const urlMatch = rawUrl || query?.match(/https?:\/\/[^\s]+/i)?.[0];
+  let webSnippet = '';
+  if (urlMatch) {
+    try {
+      const resp = await fetch(urlMatch, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) PesatBot/1.0' },
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (resp.ok) {
+        const html = await resp.text();
+        const text = html
+          .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
+          .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        webSnippet = text.slice(0, 12_000);
+      }
+    } catch (err) {
+      console.warn('Auto-research website scrape failed:', err);
+    }
+  }
+
+  const prompt = [
+    'Anda adalah Konsultan Riset Bisnis dan Knowledge Base Specialist untuk platform WhatsApp AI Bot resmi.',
+    'Tugas Anda adalah meriset dan menyusun 4 dokumen Knowledge Base terstruktur, komprehensif, dan siap pakai untuk bisnis berikut:',
+    `Nama / Input Bisnis: ${query || urlMatch}`,
+    webSnippet ? `Konten Ekstrak dari Website:\n${webSnippet}` : '',
+    '',
+    'Susun 4 dokumen berikut dalam Bahasa Indonesia yang profesional, ramah, dan faktual:',
+    '1. "Profil Bisnis & Tentang Kami": Visi, deskripsi bisnis, keunggulan, target pelanggan, dan nilai utama.',
+    '2. "Daftar Produk / Layanan & Estimasi Harga": Rincian produk/layanan, estimasi harga (atau kisaran harga wajar bila UMKM), keunggulan masing-masing varian.',
+    '3. "Jam Operasional, Alamat & Pemesanan": Jadwal buka, lokasi/area layanan, tata cara pesan via WhatsApp, opsi pengiriman/dine-in/takeaway.',
+    '4. "Tanya Jawab (FAQ) & Kebijakan": Pertanyaan yang sering ditanyakan pelanggan, metode pembayaran (Tunai/QRIS/Transfer), kebijakan garansi/retur/komplain.',
+    '',
+    'FORMAT OUTPUT WAJIB BERUPA JSON VALID (tanpa teks pembuka atau penutup di luar objek JSON):',
+    '{',
+    '  "suggested_persona": "1-2 paragraf ringkasan persona bot ramah untuk bisnis ini",',
+    '  "suggested_greeting": "Kalimat sapaan WhatsApp resmi pertama untuk pelanggan",',
+    '  "documents": [',
+    '    { "title": "Profil Bisnis & Tentang Kami", "content": "..." },',
+    '    { "title": "Daftar Produk / Layanan & Estimasi Harga", "content": "..." },',
+    '    { "title": "Jam Operasional, Alamat & Pemesanan", "content": "..." },',
+    '    { "title": "Tanya Jawab (FAQ) & Kebijakan", "content": "..." }',
+    '  ]',
+    '}',
+  ].filter(Boolean).join('\n\n');
+
+  try {
+    const config = await resolveLlmConfig(c.env, tenant);
+    const result = await complete(config, [{ role: 'system', content: prompt }], false, {
+      maxTokens: 3000,
+      temperature: 0.3,
+    });
+
+    let cleaned = result.text.trim();
+    if (cleaned.startsWith('```')) {
+      cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+    }
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (!match) throw new Error('AI tidak menghasilkan struktur JSON yang valid.');
+    const parsed = JSON.parse(match[0]) as {
+      suggested_persona?: string;
+      suggested_greeting?: string;
+      documents?: Array<{ title: string; content: string }>;
+    };
+
+    if (!Array.isArray(parsed.documents) || parsed.documents.length === 0) {
+      throw new Error('AI tidak menghasilkan dokumen pengetahuan.');
+    }
+
+    const autoSave = body.auto_save !== false;
+    const ingestedList = [];
+    if (autoSave) {
+      for (const doc of parsed.documents) {
+        if (doc.title && doc.content) {
+          const res = await ingestDocument(c.env, tenant.id, doc.title, doc.content, 'ai_research');
+          ingestedList.push({
+            id: res.documentId,
+            title: doc.title,
+            content: doc.content,
+            chunk_count: res.chunkCount,
+            status: res.status,
+          });
+        }
+      }
+
+      if (parsed.suggested_persona && (!tenant.persona || tenant.persona.trim() === '')) {
+        await c.env.DB.prepare('UPDATE tenants SET persona = ?, updated_at = ? WHERE id = ?')
+          .bind(parsed.suggested_persona, nowSeconds(), tenant.id).run();
+      }
+      if (parsed.suggested_greeting && (!tenant.greeting || tenant.greeting.trim() === '')) {
+        await c.env.DB.prepare('UPDATE tenants SET greeting = ?, updated_at = ? WHERE id = ?')
+          .bind(parsed.suggested_greeting, nowSeconds(), tenant.id).run();
+      }
+    }
+
+    return c.json({
+      success: true,
+      query: query || urlMatch,
+      documents: autoSave ? ingestedList : parsed.documents,
+      suggested_persona: parsed.suggested_persona ?? null,
+      suggested_greeting: parsed.suggested_greeting ?? null,
+      auto_saved: autoSave,
+    });
+  } catch (err) {
+    console.error('auto-research error:', err);
+    return c.json({ error: `Gagal melakukan riset AI: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
+
 admin.get('/tenants/:tenantId/documents', requireTenantAccess, async (c) => {
   const tenantId = c.req.param('tenantId');
   await finalizeDocuments(c.env, tenantId).catch((error) => console.error('Index status refresh deferred', error));
@@ -965,7 +1096,8 @@ admin.post('/tenants/:tenantId/conversations/:conversationId/release', requireTe
 admin.post('/tenants/:tenantId/conversations/:conversationId/send', requireTenantAccess, async (c) => {
   const tenantId = c.req.param('tenantId');
   const tenant = await loadTenant(c.env, tenantId);
-  if (!tenant?.wa_phone_number_id) return c.json({ error: 'Tenant ini belum punya nomor WhatsApp yang terhubung.' }, 400);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  if (!channelReady(tenant)) return c.json({ error: 'Tenant ini belum punya nomor WhatsApp yang terhubung.' }, 400);
 
   const conversation = await loadConversation(c.env, tenantId, c.req.param('conversationId'));
   if (!conversation) return c.json({ error: 'Data tidak ditemukan.' }, 404);
@@ -1329,6 +1461,70 @@ admin.get('/tenants/:tenantId/diagnostics/whatsapp', requireTenantAccess, async 
   const checks: Array<{ key: string; label: string; ok: boolean; detail: string; hint: string | null }> = [];
   const add = (key: string, label: string, ok: boolean, detail: string, hint: string | null = null) =>
     checks.push({ key, label, ok, detail, hint });
+
+  const origin = new URL(c.req.url).origin;
+  const inboundSeen = async () => c.env.DB.prepare(
+    `SELECT MAX(m.created_at) AS last_at, COUNT(*) AS total FROM messages m
+     JOIN conversations c ON c.id = m.conversation_id
+     WHERE c.tenant_id = ? AND m.role = 'user'`).bind(tenant.id).first<{ last_at: number | null; total: number }>();
+
+  // A WAHA tenant fails in different places than a Cloud API one: the server
+  // may be unreachable, or reachable with a session that was never scanned.
+  // Checking the Meta token for it would answer a question nobody asked.
+  if (tenant.channel === 'waha') {
+    const waha = await wahaConfig(c.env, tenant);
+    add('konfigurasi', 'Alamat server WAHA tersimpan', Boolean(waha),
+      waha ? `${waha.baseUrl} (sesi ${waha.session})` : 'Alamat server WAHA belum diisi.',
+      waha ? null : 'Isi di Pengaturan, bagian Mesin WhatsApp.');
+
+    let sessionOk = false;
+    if (waha) {
+      try {
+        const response = await fetch(`${waha.baseUrl.replace(/\/+$/, '')}/api/sessions/${encodeURIComponent(waha.session)}`, {
+          headers: waha.apiKey ? { 'X-Api-Key': waha.apiKey } : {},
+          signal: AbortSignal.timeout(10_000),
+        });
+        const data = await response.json<{ status?: string; me?: { id?: string; pushName?: string } }>()
+          .catch(() => null);
+        const status = data?.status ?? `HTTP ${response.status}`;
+        sessionOk = status === 'WORKING';
+        add('sesi', 'Nomor WhatsApp tersambung', sessionOk,
+          sessionOk ? `Sesi WORKING sebagai ${data?.me?.pushName ?? data?.me?.id ?? 'nomor tersambung'}` : `Status sesi: ${status}`,
+          sessionOk ? null
+            : status === 'SCAN_QR_CODE' ? 'Sesi menunggu QR discan. Buka dashboard WAHA dan scan dengan WhatsApp di HP.'
+            : status === 'STOPPED' ? 'Sesi belum dijalankan. Klik Start pada sesi di dashboard WAHA.'
+            : 'Periksa apakah server WAHA hidup dan API key-nya benar.');
+      } catch (error) {
+        add('sesi', 'Nomor WhatsApp tersambung', false,
+          error instanceof Error ? error.message : String(error),
+          'Server WAHA tidak bisa dihubungi. Periksa apakah servernya hidup dan port-nya terbuka.');
+      }
+    }
+
+    const wahaInbound = await inboundSeen();
+    const wahaTotal = wahaInbound?.total ?? 0;
+    add('webhook', 'Pesan masuk pernah diterima', wahaTotal > 0,
+      wahaTotal > 0 ? `${wahaTotal} pesan masuk, terakhir ${new Date((wahaInbound!.last_at ?? 0) * 1000).toISOString()}`
+        : 'Belum pernah ada pesan masuk dari WAHA.',
+      wahaTotal > 0 ? null
+        : `Di WAHA, webhook sesi harus mengarah ke ${origin}/webhook/waha/${tenant.waha_hook_token ?? '<token>'} dengan event "message".`);
+
+    const wahaEvents = await c.env.DB.prepare(
+      `SELECT kind, detail, created_at FROM operational_events WHERE tenant_id = ?
+       ORDER BY created_at DESC LIMIT 5`).bind(tenant.id)
+      .all<{ kind: string; detail: string; created_at: number }>();
+
+    return c.json({
+      channel: 'waha',
+      bot_mode: tenant.bot_mode,
+      webhook_url: `${origin}/webhook/waha/${tenant.waha_hook_token ?? ''}`,
+      ready: checks.every((check) => check.ok),
+      checks,
+      recent_errors: wahaEvents.results.map((event) => ({
+        kind: event.kind, detail: event.detail.slice(0, 300), at: event.created_at,
+      })),
+    });
+  }
 
   // 1. Configuration, which is ours to fix.
   const configured = Boolean(tenant.wa_phone_number_id) && Boolean(tenant.wa_token_enc);

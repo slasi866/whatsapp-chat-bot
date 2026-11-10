@@ -2,11 +2,12 @@ import type { Conversation, Env, InboundJob, Tenant } from '../types';
 import { appendMessage, getOrCreateConversation, getRecentHistory, reloadConversation, setConversationStatus, type HistoryTurn } from '../lib/conversations';
 import { type ChatMessage, type ToolCall, complete, parseToolArguments } from '../lib/llm';
 import { buildSystemMessage } from '../lib/prompt';
-import { retrieve } from '../lib/rag';
+import { getOverviewChunks, retrieve } from '../lib/rag';
 import { getTenantById, resolveLlmConfig } from '../lib/tenants';
 import { checkGrounding } from '../lib/guardrail';
 import { checkRateLimit } from '../lib/ratelimit';
 import { claimMessageQuota, recordTokens } from '../lib/usage';
+import { channelReady } from '../lib/channel';
 import { newId, nowSeconds } from '../lib/ids';
 import { queueReply, dispatchJobOutbox } from '../lib/outbox';
 import { errorText, recordEvent } from '../lib/operations';
@@ -89,8 +90,8 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
   await appendMessage(env, conversation, { role: 'user', content: job.text, waMessageId: job.waMessageId,
     occurredAt: job.timestamp, mediaType: job.mediaType });
   if (tenant.status !== 'active') return 'done';
-  if (!tenant.wa_token_enc || !tenant.wa_phone_number_id) {
-    await recordEvent(env, tenant.id, 'configuration', 'Pesan tersimpan; lengkapi nomor dan token WhatsApp.', conversation.id, job.waMessageId);
+  if (!channelReady(tenant)) {
+    await recordEvent(env, tenant.id, 'configuration', 'Pesan tersimpan; lengkapi sambungan WhatsApp.', conversation.id, job.waMessageId);
     return 'failed';
   }
   // Deliver an already generated reply on replay, including a handover reply.
@@ -98,13 +99,27 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
     .bind(job.waMessageId, `${executionKey}:reply:%`).first();
   conversation = await reloadConversation(env, conversation.id);
   if (conversation.status === 'human') {
-    const intent = await env.DB.prepare('SELECT owner_version, reason, reply FROM handover_intents WHERE id = ? AND conversation_id = ?')
-      .bind(executionKey, conversation.id).first<{ owner_version: number; reason: string; reply: string }>();
-    if (intent && intent.owner_version === conversation.owner_version) {
-      await finishHandover(env, tenant, conversation, job.waMessageId, intent.reason, intent.reply, executionKey);
-      await dispatchJobOutbox(env, tenant, job.waMessageId);
+    if (/^\/(bot|reset|start)$/i.test(job.text.trim())) {
+      await setConversationStatus(env, conversation.id, 'bot');
+      conversation = await reloadConversation(env, conversation.id);
+    } else {
+      const hasAgentReply = await env.DB.prepare(
+        "SELECT 1 FROM messages WHERE conversation_id = ? AND role = 'agent' AND created_at >= ? LIMIT 1"
+      ).bind(conversation.id, conversation.handover_at ?? 0).first();
+      const handoverAge = nowSeconds() - (conversation.handover_at ?? conversation.last_inbound_at ?? 0);
+      if (!hasAgentReply && handoverAge >= 1800) {
+        await setConversationStatus(env, conversation.id, 'bot');
+        conversation = await reloadConversation(env, conversation.id);
+      } else {
+        const intent = await env.DB.prepare('SELECT owner_version, reason, reply FROM handover_intents WHERE id = ? AND conversation_id = ?')
+          .bind(executionKey, conversation.id).first<{ owner_version: number; reason: string; reply: string }>();
+        if (intent && intent.owner_version === conversation.owner_version) {
+          await finishHandover(env, tenant, conversation, job.waMessageId, intent.reason, intent.reply, executionKey);
+          await dispatchJobOutbox(env, tenant, job.waMessageId);
+        }
+        return 'done';
+      }
     }
-    return 'done';
   }
   if (savedReply) { await dispatchJobOutbox(env, tenant, job.waMessageId); return 'done'; }
   if (conversation.status === 'closed') {
@@ -153,7 +168,7 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
       return 'done';
     }
     if (advisor) return await handleAdvisor(env, tenant, conversation, job);
-    if (/^(halo|hai|hi|hello|helo|pagi|siang|sore|malam|sugeng[\s\w]*|ass?alamualaikum)[!.\s]*$/i.test(job.text.trim())) {
+    if (/^(halo|hai|hi|hello|helo|pagi|siang|sore|malam|sugeng[\s\w]*|ass?alamualaikum|p|permisi|ping)(\s+(min|kak|gan|sis|om|admin|tim|cs|pesat|bot|bos|mas|mba))?[!.\s?]*$/i.test(job.text.trim())) {
       await reply(firstContact && tenant.greeting ? tenant.greeting : msg('greeting')); return 'done';
     }
     try {
@@ -175,11 +190,18 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
 
 async function generateReply(env: Env, tenant: Tenant, conversation: Conversation, job: InboundJob): Promise<string> {
   const history = await getRecentHistory(env, conversation.id);
-  const chunks = await retrieve(env, tenant.id, contextualQuery(job.text, history));
+  let chunks = await retrieve(env, tenant.id, contextualQuery(job.text, history));
   if (chunks.length === 0) {
-    const pending = await env.DB.prepare("SELECT id FROM documents WHERE tenant_id = ? AND status IN ('pending','indexing') LIMIT 1")
-      .bind(tenant.id).first();
-    return localMessage(tenant.language, pending ? 'indexing' : 'noReference');
+    const overview = await getOverviewChunks(env, tenant.id, 4);
+    if (overview.length > 0) {
+      chunks = overview;
+    } else {
+      const pending = await env.DB.prepare("SELECT id FROM documents WHERE tenant_id = ? AND status IN ('pending','indexing') LIMIT 1")
+        .bind(tenant.id).first();
+      if (!tenant.persona && !tenant.greeting) {
+        return localMessage(tenant.language, pending ? 'indexing' : 'noReference');
+      }
+    }
   }
   const messages: ChatMessage[] = [
     { role: 'system', content: buildSystemMessage(tenant, chunks) },

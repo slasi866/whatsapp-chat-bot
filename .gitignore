@@ -5,3 +5,12 @@ dist/
 .env
 *.log
 .DS_Store
+
+# Kunci SSH server, jangan pernah masuk repo
+*.pem
+
+# Kunci server WAHA
+waha/.env
+
+# Screenshot QR sementara
+qr-whatsapp.png

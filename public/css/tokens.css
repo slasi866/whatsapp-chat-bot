@@ -11,12 +11,12 @@
 :root {
   color-scheme: light;
 
-  /* Neutrals: cool slate over a faintly blue ground */
-  --c-bg: #f4f6fb;
-  --c-bg-2: #eaeef6;
+  /* Neutrals: clean white ground */
+  --c-bg: #ffffff;
+  --c-bg-2: #f5f7fa;
   --c-surface: #ffffff;
-  --c-surface-2: #f5f7fb;
-  --c-surface-3: #e9edf6;
+  --c-surface-2: #f8f9fb;
+  --c-surface-3: #f0f2f5;
   --c-border: #e4e9f2;
   --c-border-strong: #ccd5e4;
   --c-text: #0a1220;

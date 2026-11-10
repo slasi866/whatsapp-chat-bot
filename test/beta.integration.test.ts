@@ -191,6 +191,14 @@ describe('beta functional integration with real SQLite',()=>{
   expect(data.ready).toBe(false);
   for(const key of ['meta_configuration','inbound','delivery','agent']) expect(data.checks.find((item)=>item.key===key)?.ok).toBe(false);
  });
+ it('judges a WAHA tenant by its own server, not by Meta fields',async()=>{
+  expect((await request(`/api/tenants/${tenant.id}`,'PATCH',{channel:'waha',waha_base_url:'https://waha.test',waha_session:'default',waha_api_key:'secret'})).status).toBe(200);
+  const data=await(await request(`/api/tenants/${tenant.id}/readiness`)).json() as {channel:string;checks:Array<{key:string;ok:boolean}>};
+  expect(data.channel).toBe('waha');
+  expect(data.checks.find((item)=>item.key==='configuration')?.ok).toBe(true);
+  // Meta's own checks are meaningless here, so they are not asked of this tenant.
+  for(const key of ['meta_configuration','delivery']) expect(data.checks.find((item)=>item.key===key)).toBeUndefined();
+ });
  it('blocks wrong product/price and bare prices while keeping contextual query',()=>{
   const chunks=[{title:'Prices',text:'Alpha Rp 100.000. Beta Rp 200.000.',score:1}];
   expect(checkMoneyClaims('Alpha Rp 200.000',chunks).ok).toBe(false);
@@ -447,6 +455,58 @@ describe('self-serve trial and billing records',()=>{
   expect(after.outstanding).toBe(0);
  });
 
+ it('refuses to let a tenant key repoint its own WAHA server',async()=>{
+  // The stored key travels to whatever base URL the row names, so a tenant who
+  // could rewrite it would be handed the key that sends as every tenant there.
+  const key=(await(await request(`/api/tenants/${tenant.id}/rotate-key`,'POST')).json() as {api_key:string}).api_key;
+  const response=await worker.fetch(new Request(`https://qa.test/api/tenants/${tenant.id}`,{
+   method:'PATCH',headers:{Authorization:`Bearer ${key}`,'Content-Type':'application/json'},
+   body:JSON.stringify({waha_base_url:'https://attacker.test'}),
+  }),env,{} as ExecutionContext);
+  expect(response.status).toBe(403);
+  expect((await getTenantById(env,tenant.id))!.waha_base_url).not.toBe('https://attacker.test');
+ });
+ it('carries a WAHA tenant end to end: webhook in, reply out to its own server',async()=>{
+  // No WAHA server exists to try this against, so one is faked here. What is
+  // being proved is our half: that an inbound hook names the tenant, and that
+  // the reply leaves for that tenant's server with its key, not to Meta.
+  expect((await request(`/api/tenants/${tenant.id}`,'PATCH',{channel:'waha',waha_base_url:'https://waha.test/',waha_session:'default',waha_api_key:'server-key'})).status).toBe(200);
+  const waha=(await getTenantById(env,tenant.id))!;
+  expect(waha.waha_hook_token).toBeTruthy();
+
+  const calls:Array<{url:string;key:string|null;body:any}>=[];
+  vi.stubGlobal('fetch',vi.fn(async(input:any,init:any)=>{
+   const url=String(input);
+   if(url.startsWith('https://waha.test')){
+    calls.push({url,key:new Headers(init?.headers).get('X-Api-Key'),body:JSON.parse(String(init?.body??'{}'))});
+    return Response.json({id:'true_628111@c.us_WAHA1'});
+   }
+   return Response.json({messages:[{id:`out-${crypto.randomUUID()}`}]});
+  }));
+
+  const hook=await worker.fetch(new Request(`https://qa.test/webhook/waha/${waha.waha_hook_token}`,{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({event:'message',payload:{id:'waha-1',from:'628111111111@c.us',fromMe:false,body:'Halo',type:'chat',notifyName:'Budi',timestamp:now()}}),
+  }),env,{} as ExecutionContext);
+  expect(hook.status).toBe(200);
+
+  const stored=db.sqlite.prepare('SELECT tenant_id, payload FROM inbound_jobs').get();
+  expect(stored.tenant_id).toBe(tenant.id);
+  expect(JSON.parse(stored.payload)).toMatchObject({from:'628111111111',text:'Halo',phoneNumberId:'default'});
+  // An inbound message is the only proof this channel ever gives, so readiness
+  // must record it.
+  expect(db.sqlite.prepare('SELECT wa_test_received_at t FROM tenants WHERE id = ?').get(tenant.id).t).toBeTruthy();
+
+  const conv=await getOrCreateConversation(env,waha.id,'628111111111','Budi');
+  await appendMessage(env,conv,{role:'user',content:'Halo',occurredAt:now()});
+  await queueReply(env,waha,await reloadConversation(env,conv.id),'response','Halo juga',{jobId:'waha-1'});
+  await dispatchJobOutbox(env,waha,'waha-1');
+
+  expect(calls.length).toBe(1);
+  expect(calls[0]!.url).toBe('https://waha.test/api/sendText');
+  expect(calls[0]!.key).toBe('server-key');
+  expect(calls[0]!.body).toMatchObject({session:'default',chatId:'628111111111@c.us',text:'Halo juga'});
+ });
  it('refuses to subscribe a webhook without a WhatsApp Business ID',async()=>{
   const response=await request(`/api/tenants/${tenant.id}/whatsapp/subscribe`,'POST');
   expect(response.status).toBe(400);

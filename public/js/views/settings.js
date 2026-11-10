@@ -10,6 +10,7 @@ import { skeletonTable } from '../components/feedback.js';
 import { openMetaGuide } from '../components/meta-guide.js';
 import { openClientAccess } from '../components/client-access.js';
 import { hoursEditor } from '../components/hours-editor.js';
+import { wahaConnectCard } from '../components/waha-connect.js';
 import { launchWhatsAppSignup } from '../components/meta-embedded.js';
 import { bindDraft } from '../core/draft.js';
 import { fmtDateTime, fmtNumber } from '../core/format.js';
@@ -36,19 +37,18 @@ const LANGUAGES = [
 ];
 
 const OBJECTIVES = [
-  { value: 'penjualan', label: 'Penjualan, bot mengarahkan ke langkah berikutnya' },
-  { value: 'layanan', label: 'Layanan, bot menjawab lalu selesai' },
+  { value: 'penjualan', label: 'Jualan — bot mengarahkan pelanggan untuk membeli' },
+  { value: 'layanan', label: 'Layanan — bot menjawab pertanyaan pelanggan' },
 ];
 
 const CHANNELS = [
   { value: 'cloud', label: 'WhatsApp resmi (Meta Cloud API)' },
-  { value: 'fonnte', label: 'Fonnte, scan QR di dashboard mereka' },
   { value: 'waha', label: 'WAHA, server sendiri' },
 ];
 
 const BOT_MODES = [
-  { value: 'knowledge', label: 'Customer service, menjawab dari knowledge base' },
-  { value: 'advisor', label: 'Pesat Advisor, wawancara 5 pertanyaan' },
+  { value: 'knowledge', label: 'Jawab pelanggan — berdasarkan info bisnis yang diisi' },
+  { value: 'advisor', label: 'Pesat Advisor — wawancara 5 pertanyaan + proposal' },
 ];
 
 const PLANS = [
@@ -67,6 +67,41 @@ export function skeleton() {
   return h('div', {}, pageHead('Pengaturan', 'Memuat...'), skeletonTable(6, 2));
 }
 
+
+/**
+ * What a client sees about their WhatsApp connection: the fact of it, and
+ * nothing they could break. The QR lives on the platform side.
+ */
+function wahaStatusForClient(tenant) {
+  const slot = h('div', { class: 'col', style: { gap: '8px' } });
+  const fill = (state) => {
+    const connected = state?.status === 'WORKING';
+    mount(
+      slot,
+      h(
+        'div',
+        { class: 'col', style: { gap: '8px' } },
+        h(
+          'div',
+          { class: 'row', style: { gap: '10px', alignItems: 'center' } },
+          h('span', { class: 'strong', text: 'Nomor WhatsApp' }),
+          connected ? badge('tersambung', 'success', true) : badge('belum tersambung', 'warn', true),
+          connected && state.number ? h('span', { class: 't-sm', text: `+${state.number}` }) : null,
+        ),
+        h('p', {
+          class: 'muted t-sm',
+          text: connected
+            ? 'Bot aktif menerima dan membalas pesan di nomor ini.'
+            : 'Nomor belum terhubung. Hubungi tim kami untuk proses koneksi — hanya butuh sekitar 1 menit dan Anda cukup siapkan HP-nya.',
+        }),
+      ),
+    );
+  };
+  mount(slot, h('p', { class: 'muted t-sm', text: 'Memeriksa status nomor...' }));
+  endpoints.wahaSession(tenant.id).then(fill).catch(() => fill(null));
+  return card(cardHead('Status nomor WhatsApp'), cardBody(slot));
+}
+
 export async function render({ isCurrent = () => true } = {}) {
   const tenant = store.tenant;
   const tenantId = tenant.id;
@@ -78,9 +113,9 @@ export async function render({ isCurrent = () => true } = {}) {
   const readinessSlot = h('div');
   async function readiness() {
     try { const data = await endpoints.readiness(tenantId); if (!isCurrent()) return;
-      mount(readinessSlot, card(cardHead(data.ready ? 'Checklist dasar lengkap' : 'Persiapan menerima customer'), cardBody(
+      mount(readinessSlot, card(cardHead(data.ready ? 'Semua siap!' : 'Persiapan sebelum mulai'), cardBody(
         h('ul', {}, data.checks.map((check) => h('li', { text: `${check.ok ? '✓' : '○'} ${check.label}` }))),
-        h('p', { class: 'hint', text: 'Checklist mencatat uji terakhir; tetap lakukan smoke test sesudah perubahan konfigurasi.' }))));
+        h('p', { class: 'hint', text: 'Setelah mengubah pengaturan, sebaiknya tes ulang bot untuk memastikan semuanya berjalan.' }))));
     } catch (error) { mount(readinessSlot, notice(error.message, 'warn')); }
   }
 
@@ -110,11 +145,6 @@ export async function render({ isCurrent = () => true } = {}) {
       placeholder: 'kosongkan bila tidak diubah',
     }),
     channel: select({ id: 's-channel', value: tenant.channel ?? 'cloud', options: CHANNELS }),
-    fonnteToken: input({
-      id: 's-fonnte-token',
-      type: 'password',
-      placeholder: tenant.fonnte_token_set ? 'tersimpan, kosongkan bila tidak diubah' : 'token perangkat Fonnte',
-    }),
     wahaBaseUrl: input({ id: 's-waha-url', value: tenant.waha_base_url ?? '', placeholder: 'https://waha.domainanda.com' }),
     wahaSession: input({ id: 's-waha-session', value: tenant.waha_session ?? 'default', placeholder: 'default' }),
     wahaKey: input({
@@ -372,6 +402,31 @@ export async function render({ isCurrent = () => true } = {}) {
     },
   });
 
+  // The console used to assume Meta: it offered a Facebook button, a phone
+  // number id and an App Secret whatever the tenant actually used. Each engine
+  // now shows only what it needs, and hides what would mislead.
+  let wahaUrlField;
+  let wahaSessionField;
+  let wahaKeyField;
+  let appSecretField;
+  let metaBlock;
+  let metaManual;
+  let wahaConnect;
+  let hookField;
+
+  function syncChannel() {
+    const channel = fields.channel.value;
+    const show = (node, on) => { if (node) node.hidden = !on; };
+    show(metaBlock, channel === 'cloud');
+    show(appSecretField, channel === 'cloud');
+    show(metaManual, channel === 'cloud');
+    show(wahaUrlField, channel === 'waha');
+    show(wahaSessionField, channel === 'waha');
+    show(wahaKeyField, channel === 'waha');
+    show(hookField, channel !== 'cloud');
+    show(wahaConnect, channel === 'waha');
+  }
+
   function renderWhatsappSection() {
     const isConnected = Boolean(tenant.wa_phone_number_id);
 
@@ -412,6 +467,9 @@ export async function render({ isCurrent = () => true } = {}) {
                 fields.phone.value = result.tenant.wa_phone_number_id || '';
                 toast('WhatsApp berhasil terhubung!', 'success');
                 renderWhatsappSection();
+  // A re-render, not just a visibility flip: the card's header button is
+  // Meta-only too, and it is built by the renderer.
+  fields.channel.addEventListener('change', () => renderWhatsappSection());
                 await readiness();
               } catch (err) {
                 toast(err.message, 'error');
@@ -520,8 +578,9 @@ export async function render({ isCurrent = () => true } = {}) {
           ),
           h('div', { class: 'row', style: { gap: '10px' } }, connectFbButton),
         );
+    metaBlock = statusBanner;
 
-    const manualFields = h(
+    const manualFields = metaManual = !admin ? null : h(
       'details',
       {
         style: {
@@ -558,32 +617,7 @@ export async function render({ isCurrent = () => true } = {}) {
             control: fields.token,
             hint: 'Token lama tidak ditampilkan karena disimpan terenkripsi.',
           }),
-          field({
-            label: 'Mesin WhatsApp',
-            id: 's-channel',
-            control: fields.channel,
-            hint: 'WhatsApp resmi butuh persetujuan Meta. WAHA cukup scan QR, tapi tidak resmi dan nomor bisa diblokir kalau dipakai spam.',
-          }),
-          field({
-            label: 'Token Fonnte',
-            id: 's-fonnte-token',
-            control: fields.fonnteToken,
-            hint: 'Ambil di fonnte.com setelah scan QR. Hanya untuk mesin Fonnte.',
-          }),
-          field({
-            label: 'Alamat server WAHA',
-            id: 's-waha-url',
-            control: fields.wahaBaseUrl,
-            hint: 'Hanya untuk mesin WAHA. Contoh: https://waha.domainanda.com',
-          }),
-          field({ label: 'Nama sesi WAHA', id: 's-waha-session', control: fields.wahaSession }),
-          field({
-            label: 'API key server WAHA',
-            id: 's-waha-key',
-            control: fields.wahaKey,
-            hint: 'Isi kalau server WAHA Anda memakai X-Api-Key.',
-          }),
-          field({
+          appSecretField = field({
             label: 'App Secret Meta App ini',
             id: 's-app-secret',
             control: fields.appSecret,
@@ -604,24 +638,88 @@ export async function render({ isCurrent = () => true } = {}) {
       ),
     );
 
+    // The engine picker used to sit inside the developer details box, next to
+    // the Meta token fields — so a client on WAHA had to open a drawer named
+    // "token Meta" to fill in their own server. It belongs in the open, above
+    // everything Meta-specific.
+    // Which engine a tenant runs on, and the address and key of the server it
+    // runs on, are ours to decide and ours to hold: the key can send as any
+    // tenant on that server. The client's whole job here is scanning the QR,
+    // so everything else is hidden from them rather than merely unexplained.
+    const engineFields = !admin ? null : h(
+      'div',
+      { class: 'col', style: { gap: '14px' } },
+      h(
+        'div',
+        { class: 'grid form' },
+        field({
+          label: 'Cara sambung WhatsApp',
+          id: 's-channel',
+          control: fields.channel,
+          hint: 'Cloud API: resmi dari Meta, perlu persetujuan. WAHA: cukup scan QR, lebih cepat dipakai.',
+        }),
+        wahaUrlField = field({
+          label: 'Alamat server WAHA',
+          id: 's-waha-url',
+          control: fields.wahaBaseUrl,
+          hint: 'Alamat server tempat WAHA berjalan. Contoh: https://waha.domainanda.com',
+        }),
+        wahaSessionField = field({
+          label: 'Nama sesi WAHA',
+          id: 's-waha-session',
+          control: fields.wahaSession,
+          hint: 'Sama dengan nama sesi di dashboard WAHA. Biasanya "default".',
+        }),
+        wahaKeyField = field({
+          label: 'API key server WAHA',
+          id: 's-waha-key',
+          control: fields.wahaKey,
+          hint: 'Sama dengan WAHA_API_KEY di server Anda.',
+        }),
+      ),
+      hookField = h(
+        'div',
+        { class: 'field' },
+        h('label', { text: 'Alamat webhook untuk mesin ini' }),
+        tenant.waha_hook_token
+          ? copyField(`${location.origin}/webhook/waha/${tenant.waha_hook_token}`)
+          : notice('Pilih mesin lalu Simpan, alamatnya akan muncul di sini.', 'info'),
+        h('span', {
+          class: 'hint',
+          text: 'Tempel alamat ini di pengaturan webhook server WAHA, dengan event "message". Tanpa itu, pesan customer tidak sampai ke bot.',
+        }),
+      ),
+    );
+
     mount(
       whatsappSlot,
       card(
         cardHead(
           'Sambungan WhatsApp',
-          isConnected ? connectFbButton : null,
+          isConnected && fields.channel.value === 'cloud' ? connectFbButton : null,
           waDiagButton,
         ),
         cardBody(
           h(
             'div',
             { class: 'col', style: { gap: '16px' } },
+            engineFields,
+            // Connecting the number is ours to do, on the platform's Perangkat
+            // WhatsApp page: the QR, the session and the key behind it are
+            // shared across clients. A client sees only whether their number is
+            // on, and who to ask when it is not.
+            wahaConnect = tenant.channel !== 'waha' || !tenant.waha_base_url
+              ? null
+              : admin
+                ? wahaConnectCard(tenant.id)
+                : wahaStatusForClient(tenant),
             statusBanner,
             manualFields,
           ),
         ),
       ),
     );
+    syncChannel();
   }
 
   renderWhatsappSection();
@@ -655,11 +753,14 @@ export async function render({ isCurrent = () => true } = {}) {
           escalation_template_language: fields.escalationLanguage.value || 'id',
         };
         if (fields.token.value) body.wa_access_token = fields.token.value;
-        body.channel = fields.channel.value;
-        body.waha_base_url = fields.wahaBaseUrl.value;
-        body.waha_session = fields.wahaSession.value;
-        if (fields.wahaKey.value) body.waha_api_key = fields.wahaKey.value;
-        if (fields.fonnteToken.value) body.fonnte_token = fields.fonnteToken.value;
+        // Only we may move a tenant between engines or repoint its server, so
+        // a client's save never carries those fields at all.
+        if (admin) {
+          body.channel = fields.channel.value;
+          body.waha_base_url = fields.wahaBaseUrl.value;
+          body.waha_session = fields.wahaSession.value;
+          if (fields.wahaKey.value) body.waha_api_key = fields.wahaKey.value;
+        }
         if (fields.appSecret.value) body.wa_app_secret = fields.appSecret.value;
         // Sent only when touched, so saving the form does not wipe a stored key.
         if (llmKeyInput.value) body.llm_api_key = llmKeyInput.value;
@@ -701,33 +802,33 @@ export async function render({ isCurrent = () => true } = {}) {
               'div',
               { class: 'grid form' },
               field({ label: 'Nama company', id: 's-name', control: fields.name }),
-              field({ label: 'Bahasa balasan', id: 's-lang', control: fields.language }),
+              field({ label: 'Bahasa balasan bot', id: 's-lang', control: fields.language }),
               field({
                 label: 'Mode bot',
                 id: 's-bot-mode',
                 control: fields.botMode,
-                hint: 'Advisor mengajukan 5 pertanyaan bergambar, lalu memberi link proposal di pesat.ai/advisor.',
+                hint: 'Advisor: bot mengajukan 5 pertanyaan, lalu membuatkan proposal otomatis.',
               }),
               field({
                 label: 'Tujuan bot',
                 id: 's-objective',
                 control: fields.objective,
-                hint: 'Menentukan apakah bot mengarahkan ke pembelian atau hanya menjawab.',
+                hint: 'Jualan: bot mengarahkan pelanggan untuk membeli. Layanan: bot cukup menjawab pertanyaan.',
               }),
               field({
-                label: 'Nomor agent untuk eskalasi',
+                label: 'Nomor HP tim Anda',
                 id: 's-esc',
                 control: fields.escalation,
-                hint: 'Dikirimi notifikasi saat bot menyerahkan percakapan.',
+                hint: 'Bot menghubungi nomor ini saat perlu bantuan manusia.',
               }),
             ),
             field({
-              label: 'Tentang bisnis (persona)',
+              label: 'Deskripsi bisnis',
               id: 's-persona',
               control: fields.persona,
-              hint: 'Konteks tetap. Fakta yang sering berubah sebaiknya masuk knowledge base, bukan di sini.',
+              hint: 'Ceritakan tentang bisnis ini. Info yang sering berubah (harga, promo) lebih baik diisi di Info bisnis.',
             }),
-            field({ label: 'Sapaan pertama', id: 's-greeting', control: fields.greeting }),
+            field({ label: 'Sapaan pertama', id: 's-greeting', control: fields.greeting, hint: 'Pesan pembuka saat pelanggan pertama kali chat.' }),
             h(
               'div',
               { class: 'field' },
@@ -735,10 +836,10 @@ export async function render({ isCurrent = () => true } = {}) {
               hours.element,
             ),
             field({
-              label: 'Pesan cadangan saat bot gagal',
+              label: 'Pesan darurat',
               id: 's-fallback',
               control: fields.fallback,
-              hint: 'Dipakai saat kuota habis atau terjadi kegagalan teknis.',
+              hint: 'Dikirim ke pelanggan saat bot tidak bisa membalas (kuota habis atau gangguan teknis).',
             }),
           ),
         ),
@@ -751,7 +852,7 @@ export async function render({ isCurrent = () => true } = {}) {
             'div',
             { class: 'col', style: { gap: '16px' } },
             notice(
-              'DeepSeek, Claude, OpenAI, dan endpoint custom membutuhkan API key serta nama model dari akun Anda. Key kosong mempertahankan key tersimpan. Key platform hanya tersedia untuk PesatRouter. Simpan perubahan sebelum mengecek provider.',
+              'Gunakan PesatRouter (gratis, tanpa API key) atau masukkan API key sendiri dari DeepSeek, Claude, atau OpenAI. Simpan dulu sebelum mengecek koneksi.',
               'info',
             ),
             h(
@@ -792,7 +893,7 @@ export async function render({ isCurrent = () => true } = {}) {
             h(
               'div',
               { class: 'col', style: { gap: '16px' } },
-              notice('Bagian ini hanya terlihat dan bisa diubah oleh admin platform.', 'info'),
+              notice('Hanya admin platform yang bisa melihat dan mengubah bagian ini.', 'info'),
               h(
                 'div',
                 { class: 'grid form' },
@@ -807,7 +908,7 @@ export async function render({ isCurrent = () => true } = {}) {
                   label: 'Status',
                   id: 's-status',
                   control: adminFields.status,
-                  hint: 'Tenant suspend tidak dijawab bot sama sekali.',
+                  hint: 'Kalau di-suspend, bot tidak akan membalas pesan sama sekali.',
                 }),
               ),
             ),
@@ -818,20 +919,24 @@ export async function render({ isCurrent = () => true } = {}) {
       errorSlot,
     ),
   );
-  form.insertBefore(card(cardHead('Notifikasi eskalasi'), cardBody(
-    field({ label: 'Nama template Meta yang disetujui', control: fields.escalationTemplate, id: 's-escalation-template', hint: 'Parameter body: nama company, nomor customer, alasan. Kosong: notifikasi teks hanya saat jendela agent terbuka.' }),
-    h('div', { class: 'row' }, templatePicker),
-    field({ label: 'Kode bahasa template', control: fields.escalationLanguage, id: 's-escalation-language' }),
-    h(
-      'div',
-      { class: 'row wrap' },
-      button({ label: 'Periksa nomor dan token WhatsApp', onClick: async () => {
-        try { const result = await endpoints.diagnoseWhatsapp(tenantId); await infoDialog({ title: 'Pemeriksaan WhatsApp', description: result.note }); await readiness(); }
-        catch (error) { toast(error.message, 'error'); }
-      } }),
-      subscribeButton,
-    ),
-  )), form.firstChild);
+  // Meta templates and webhook subscription only apply to Cloud API tenants.
+  // A WAHA tenant has no Meta App, so showing these would only confuse.
+  if ((tenant.channel ?? 'cloud') === 'cloud') {
+    form.insertBefore(card(cardHead('Notifikasi eskalasi'), cardBody(
+      field({ label: 'Nama template Meta yang disetujui', control: fields.escalationTemplate, id: 's-escalation-template', hint: 'Parameter body: nama company, nomor customer, alasan. Kosong: notifikasi teks hanya saat jendela agent terbuka.' }),
+      h('div', { class: 'row' }, templatePicker),
+      field({ label: 'Kode bahasa template', control: fields.escalationLanguage, id: 's-escalation-language' }),
+      h(
+        'div',
+        { class: 'row wrap' },
+        button({ label: 'Periksa nomor dan token WhatsApp', onClick: async () => {
+          try { const result = await endpoints.diagnoseWhatsapp(tenantId); await infoDialog({ title: 'Pemeriksaan WhatsApp', description: result.note }); await readiness(); }
+          catch (error) { toast(error.message, 'error'); }
+        } }),
+        subscribeButton,
+      ),
+    )), form.firstChild);
+  }
   if (admin) form.append(billingCard(tenantId, tenant));
   if (admin) form.append(card(cardHead('Estimasi ekonomi — semua nilai dalam rupiah'), cardBody(
     ...Object.entries(commercialRates).map(([key, control]) => field({ label: ({ monthly_revenue: 'Pendapatan bulanan tenant', input_cost_per_million: 'Biaya per juta token input', output_cost_per_million: 'Biaya per juta token output', embedding_cost_per_million: 'Biaya per juta token embedding' })[key], control, id: control.id })),
@@ -849,7 +954,7 @@ export async function render({ isCurrent = () => true } = {}) {
             { class: 'col', style: { gap: '14px' } },
             h('p', {
               class: 'muted t-sm',
-              text: 'Rotasi key mencabut key lama milik client seketika. Penghapusan tenant tidak bisa dibatalkan.',
+              text: 'Hati-hati: rotasi key langsung mencabut akses login lama. Penghapusan company bersifat permanen.',
             }),
             h(
               'div',
@@ -860,16 +965,16 @@ export async function render({ isCurrent = () => true } = {}) {
                 onClick: () => openClientAccess(tenant),
               }),
               button({
-                label: 'Hapus tenant',
+                label: 'Hapus company',
                 iconName: 'trash',
                 variant: 'danger',
                 onClick: async () => {
                   const confirmed = await typeToConfirmDialog({
                     title: `Hapus ${tenant.name}?`,
                     description:
-                      'Bot berhenti menjawab seketika dan seluruh percakapan, dokumen, lead, serta riwayat pemakaian disembunyikan. Data masih bisa dipulihkan selama 30 hari, sesudah itu dihapus permanen.',
+                      'Bot langsung berhenti membalas. Semua pesan, dokumen, dan data pelanggan disembunyikan. Masih bisa dipulihkan dalam 30 hari.',
                     phrase: tenant.slug,
-                    hint: 'Ketik slug tenant',
+                    hint: 'Ketik ID singkat company untuk konfirmasi',
                     confirmLabel: 'Hapus tenant',
                   });
                   if (!confirmed) return;
@@ -877,7 +982,7 @@ export async function render({ isCurrent = () => true } = {}) {
                     await endpoints.deleteTenant(store.tenantId, tenant.slug);
                     store.tenant = null;
                     store.tenantId = null;
-                    toast('Tenant dihapus. Masih bisa dipulihkan 30 hari dari Daftar tenant.', 'success');
+                    toast('Company dihapus. Masih bisa dipulihkan dalam 30 hari.', 'success');
                     go('#/tenants');
                   } catch (error) {
                     toast(error.message, 'error');

@@ -13,38 +13,38 @@ import { badge, button, card, cardBody, cardHead, notice } from './ui.js';
  */
 const STEPS = [
   {
-    title: 'Sambungkan nomor WhatsApp',
-    body: 'Hubungkan lewat tombol Facebook, atau isi Phone number ID dan token di Pengaturan.',
+    title: 'Hubungkan nomor WhatsApp',
+    body: 'Sambungkan nomor WhatsApp bisnis Anda supaya bot bisa menerima pesan.',
     view: 'settings',
     action: 'Buka Pengaturan',
     keys: ['configuration', 'meta_configuration'],
   },
   {
-    title: 'Isi knowledge base',
-    body: 'Unggah daftar layanan, harga, jam buka. Bot hanya menjawab dari dokumen ini.',
+    title: 'Lengkapi info bisnis',
+    body: 'Masukkan info layanan, harga, jam buka, dan alamat. Bot menjawab dari info ini.',
     view: 'kb',
-    action: 'Buka Knowledge base',
+    action: 'Isi info bisnis',
     keys: ['knowledge'],
   },
   {
-    title: 'Uji jawaban bot',
-    body: 'Tanya seperti customer di menu Coba bot, dan perbaiki dokumennya bila jawabannya meleset.',
+    title: 'Coba tanya ke bot',
+    body: 'Tes bot dengan bertanya seperti pelanggan. Kalau kurang pas, perbaiki info bisnisnya.',
     view: 'sandbox',
     action: 'Coba bot',
     keys: ['provider'],
   },
   {
-    title: 'Siapkan penanganan manusia',
-    body: 'Isi nomor agent yang dihubungi saat bot menyerah, dan pastikan kuota masih ada.',
+    title: 'Siapkan nomor tim Anda',
+    body: 'Masukkan nomor HP yang dihubungi saat bot butuh bantuan manusia.',
     view: 'settings',
     action: 'Buka Pengaturan',
     keys: ['agent', 'quota'],
   },
   {
-    title: 'Tes dari WhatsApp asli',
-    body: 'Kirim pesan ke nomor Anda dari HP lain, lalu pantau balasannya di Inbox.',
+    title: 'Tes langsung dari WhatsApp',
+    body: 'Kirim pesan ke nomor bisnis dari HP lain, lalu cek balasannya di Pesan masuk.',
     view: 'inbox',
-    action: 'Buka Inbox',
+    action: 'Lihat pesan masuk',
     keys: ['inbound', 'delivery'],
   },
 ];
@@ -83,7 +83,7 @@ export function onboardingSlot(tenantId) {
             { class: 'col', style: { gap: '14px' } },
             h('p', {
               class: 'muted t-sm',
-              text: 'Panduan ini hilang sendiri setelah semua langkah beres.',
+              text: 'Panduan ini otomatis hilang setelah semua langkah selesai.',
             }),
             h(
               'ol',
@@ -115,7 +115,7 @@ export function onboardingSlot(tenantId) {
               ),
             ),
             notice(
-              'Selama nomor WhatsApp belum tersambung, bot tetap bisa dicoba di menu Coba bot tanpa mengirim pesan ke siapa pun.',
+              'Meski nomor belum terhubung, Anda tetap bisa mencoba bot di menu "Coba bot".',
               'info',
             ),
           ),

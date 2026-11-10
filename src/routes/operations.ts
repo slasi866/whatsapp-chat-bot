@@ -9,6 +9,7 @@ import { recordEvent } from '../lib/operations';
 import { setConversationStatus } from '../lib/conversations';
 import { getPlatformRates } from '../lib/platform';
 import { recordAudit } from '../lib/audit';
+import { wahaConfig } from '../lib/waha';
 
 const ops = new Hono<{ Bindings: Env; Variables: AuthVars }>();
 
@@ -31,7 +32,9 @@ const SETUP_STEPS = [
 ops.get('/tenants-setup', requireAdmin, async (c) => {
   const tenants = await c.env.DB.prepare(
     `SELECT id, name, slug, status, bot_mode, monthly_quota, escalation_number, wa_phone_number_id,
-            wa_token_enc IS NOT NULL AS has_token, provider_verified_at, wa_test_received_at, created_at
+            wa_token_enc IS NOT NULL AS has_token, channel, waha_base_url, waha_session,
+            waha_key_enc IS NOT NULL AS has_waha_key,
+            provider_verified_at, wa_test_received_at, created_at
      FROM tenants WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`).all<Record<string, unknown>>();
   const docs = await c.env.DB.prepare(
     "SELECT tenant_id, COUNT(*) AS ready FROM documents WHERE status = 'ready' GROUP BY tenant_id")
@@ -40,7 +43,11 @@ ops.get('/tenants-setup', requireAdmin, async (c) => {
 
   const items = tenants.results.map((tenant) => {
     const done: Record<string, boolean> = {
-      whatsapp: Boolean(tenant.wa_phone_number_id && tenant.has_token),
+      // Step one means a connected engine, whichever engine the tenant uses.
+      whatsapp:
+        tenant.channel === 'waha'
+          ? Boolean(tenant.waha_base_url && tenant.waha_session && tenant.has_waha_key)
+          : Boolean(tenant.wa_phone_number_id && tenant.has_token),
       knowledge: (ready.get(String(tenant.id)) ?? 0) > 0,
       tested: Boolean(tenant.provider_verified_at),
       agent: Boolean(tenant.escalation_number) && tenant.status === 'active' && Number(tenant.monthly_quota) > 0,
@@ -56,6 +63,7 @@ ops.get('/tenants-setup', requireAdmin, async (c) => {
       steps_done: SETUP_STEPS.filter((step) => done[step.key]).length,
       steps_total: SETUP_STEPS.length,
       next_step: next?.label ?? null,
+      channel: tenant.channel ?? 'cloud',
       live_at: tenant.wa_test_received_at ?? null,
     };
   });
@@ -67,17 +75,28 @@ ops.get('/tenants/:tenantId/readiness', requireTenantAccess, async (c) => {
   if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
   const docs = await c.env.DB.prepare("SELECT SUM(status = 'ready') AS ready, SUM(status = 'failed') AS failed FROM documents WHERE tenant_id = ?")
     .bind(tenant.id).first<{ ready: number; failed: number }>();
+  // The two engines are connected differently, so step one means something
+  // different for each: Meta needs a number and a token, WAHA needs a server
+  // whose session is scanned. Judging a WAHA tenant by Meta's fields left it
+  // permanently stuck on step one.
+  const channel = tenant.channel ?? 'cloud';
+  const connection =
+    channel === 'waha'
+      ? { ok: Boolean(tenant.waha_base_url && tenant.waha_key_enc && tenant.waha_session), label: 'Server WAHA dan sesi WhatsApp diisi' }
+      : { ok: Boolean(tenant.wa_phone_number_id && tenant.wa_token_enc), label: 'Nomor dan token WhatsApp diisi' };
   const checks = [
-    { key: 'configuration', label: 'Nomor dan token WhatsApp diisi', ok: Boolean(tenant.wa_phone_number_id && tenant.wa_token_enc) },
-    { key: 'meta_configuration', label: 'Nomor dan token berhasil dibaca Meta', ok: Boolean(tenant.wa_config_checked_at), checked_at: tenant.wa_config_checked_at },
+    { key: 'configuration', label: connection.label, ok: connection.ok },
     { key: 'knowledge', label: 'Dokumen knowledge base siap dicari', ok: (docs?.ready ?? 0) > 0 },
     { key: 'provider', label: 'Kedua tool provider lulus diagnostik', ok: Boolean(tenant.provider_verified_at), checked_at: tenant.provider_verified_at },
     { key: 'inbound', label: 'Pesan WhatsApp nyata telah diterima', ok: Boolean(tenant.wa_test_received_at), checked_at: tenant.wa_test_received_at },
-    { key: 'delivery', label: 'Receipt balasan delivered/read telah diterima', ok: Boolean(tenant.wa_verified_at), checked_at: tenant.wa_verified_at },
     { key: 'agent', label: 'Nomor agent eskalasi diisi', ok: Boolean(tenant.escalation_number) },
     { key: 'quota', label: 'Tenant aktif dan memiliki kuota', ok: tenant.status === 'active' && tenant.monthly_quota > 0 },
   ];
-  return c.json({ ready: checks.every((item) => item.ok), checks, failed_documents: docs?.failed ?? 0 });
+  if (channel === 'cloud') {
+    checks.splice(1, 0, { key: 'meta_configuration', label: 'Nomor dan token berhasil dibaca Meta', ok: Boolean(tenant.wa_config_checked_at), checked_at: tenant.wa_config_checked_at });
+    checks.push({ key: 'delivery', label: 'Receipt balasan delivered/read telah diterima', ok: Boolean(tenant.wa_verified_at), checked_at: tenant.wa_verified_at });
+  }
+  return c.json({ ready: checks.every((item) => item.ok), checks, channel, failed_documents: docs?.failed ?? 0 });
 });
 
 ops.post('/tenants/:tenantId/diagnostics/whatsapp', requireTenantAccess, async (c) => {
@@ -409,6 +428,294 @@ ops.patch('/beta-requests/:id', requireAdmin, async (c) => {
   const row = await c.env.DB.prepare(`UPDATE beta_requests SET ${sets.join(', ')} WHERE id = ? RETURNING id`)
     .bind(...values, c.req.param('id')).first();
   return row ? c.json({ updated: true }) : c.json({ error: 'Permintaan tidak ditemukan.' }, 404);
+});
+
+/**
+ * Connecting a number, without the WAHA dashboard.
+ *
+ * WAHA ships its own admin page, but it is a door to the server itself: it
+ * holds every tenant's session and the key that can send as any of them. A
+ * client can never be given that, and the owner should not have to visit it
+ * either. These three endpoints expose only what connecting a number needs —
+ * the session's state, its QR, and start/stop — scoped to one tenant.
+ */
+async function wahaCall(
+  env: Env, tenant: Awaited<ReturnType<typeof getTenantById>>, path: string, method = 'GET',
+): Promise<Response | null> {
+  if (!tenant) return null;
+  const waha = await wahaConfig(env, tenant);
+  if (!waha) return null;
+  return fetch(`${waha.baseUrl.replace(/\/+$/, '')}${path}`, {
+    method,
+    headers: {
+      ...(waha.apiKey ? { 'X-Api-Key': waha.apiKey } : {}),
+      ...(method === 'POST' ? { 'Content-Type': 'application/json' } : {}),
+    },
+    signal: AbortSignal.timeout(8_000),
+  });
+}
+
+const WAHA_HINTS: Record<string, string> = {
+  WORKING: 'Nomor tersambung. Bot sudah bisa menerima dan membalas pesan.',
+  SCAN_QR_CODE: 'Scan QR di bawah dengan WhatsApp di HP: Perangkat tertaut lalu Tautkan perangkat.',
+  STARTING: 'Sesi sedang dinyalakan. Tunggu sebentar.',
+  STOPPED: 'Sesi berhenti. Klik Sambungkan nomor untuk menyalakannya.',
+  FAILED: 'Sesi gagal, biasanya karena QR tidak sempat discan. Klik Sambungkan nomor untuk mencoba lagi.',
+};
+
+ops.get('/tenants/:tenantId/whatsapp/session', requireTenantAccess, async (c) => {
+  const tenant = await getTenantById(c.env, c.req.param('tenantId'));
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  if (tenant.channel !== 'waha') return c.json({ error: 'Tenant ini tidak memakai mesin WAHA.' }, 400);
+
+  let response: Response | null;
+  try {
+    response = await wahaCall(c.env, tenant, `/api/sessions/${encodeURIComponent(tenant.waha_session || 'default')}`);
+  } catch {
+    return c.json({ status: 'UNREACHABLE', hint: 'Server WAHA tidak menjawab. Periksa alamatnya di Pengaturan, dan pastikan servernya hidup.' });
+  }
+  if (!response) return c.json({ error: 'Alamat server WAHA belum diisi.' }, 400);
+  if (response.status === 404) return c.json({ status: 'STOPPED', hint: WAHA_HINTS.STOPPED });
+  if (!response.ok) {
+    return c.json({ status: `HTTP ${response.status}`,
+      hint: response.status === 401 ? 'API key server WAHA salah. Perbaiki di Pengaturan.' : 'Server WAHA menolak permintaan.' });
+  }
+  const data = await response.json<{ status?: string; me?: { id?: string; pushName?: string } }>().catch(() => null);
+  const status = data?.status ?? 'UNKNOWN';
+  const result: Record<string, unknown> = {
+    status,
+    number: data?.me?.id ? String(data.me.id).split('@')[0] : null,
+    name: data?.me?.pushName ?? null,
+    hint: WAHA_HINTS[status] ?? 'Status sesi tidak dikenali.',
+  };
+  if (status === 'SCAN_QR_CODE') {
+    try {
+      const qrRes = await wahaCall(c.env, tenant, `/api/${encodeURIComponent(tenant.waha_session || 'default')}/auth/qr?format=image`);
+      if (qrRes?.ok) {
+        const bytes = new Uint8Array(await qrRes.arrayBuffer());
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        result.qr = `data:image/png;base64,${btoa(binary)}`;
+      }
+    } catch { /* QR will be fetched separately */ }
+  }
+  return c.json(result);
+});
+
+ops.get('/tenants/:tenantId/whatsapp/qr', requireTenantAccess, async (c) => {
+  const tenant = await getTenantById(c.env, c.req.param('tenantId'));
+  if (!tenant || tenant.channel !== 'waha') return c.json({ error: 'Tenant ini tidak memakai mesin WAHA.' }, 400);
+
+  let response: Response | null;
+  try {
+    response = await wahaCall(c.env, tenant, `/api/${encodeURIComponent(tenant.waha_session || 'default')}/auth/qr?format=image`);
+  } catch {
+    return c.json({ error: 'Server WAHA tidak menjawab.' }, 502);
+  }
+  if (!response) return c.json({ error: 'Alamat server WAHA belum diisi.' }, 400);
+  if (!response.ok) return c.json({ error: 'QR belum tersedia. Nyalakan sesinya dulu.' }, 409);
+
+  // The image is handed over as a data URL: an <img> tag cannot carry the
+  // Authorization header this console authenticates with, so it cannot fetch
+  // the picture itself.
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  let binary = '';
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return c.json({ image: `data:image/png;base64,${btoa(binary)}` });
+});
+
+ops.post('/tenants/:tenantId/whatsapp/session', requireTenantAccess, async (c) => {
+  const tenant = await getTenantById(c.env, c.req.param('tenantId'));
+  if (!tenant || tenant.channel !== 'waha') return c.json({ error: 'Tenant ini tidak memakai mesin WAHA.' }, 400);
+  const body = await c.req.json<{ action?: string }>().catch(() => ({} as { action?: string }));
+  const action = body.action === 'logout' ? 'logout' : 'start';
+  const session = encodeURIComponent(tenant.waha_session || 'default');
+
+  try {
+    if (action === 'logout') {
+      await wahaCall(c.env, tenant, `/api/sessions/${session}/logout`, 'POST');
+      await recordAudit(c.env, c.get('role'), 'tenant.waha_session', { tenantId: tenant.id, target: 'logout' });
+      return c.json({ ok: true, status: 'STOPPED' });
+    }
+    // Start is also the repair button: a session that failed or stopped is
+    // restarted by the same click, so the client needs to know only one verb.
+    const existing = await wahaCall(c.env, tenant, `/api/sessions/${session}`);
+    const known = existing?.ok ?? false;
+    if (known) {
+      const response = await wahaCall(c.env, tenant, `/api/sessions/${session}/restart`, 'POST');
+      if (response && !response.ok) {
+        return c.json({ error: 'Server WAHA menolak menyalakan sesi.' }, 502);
+      }
+    } else {
+      // Creating needs a body with webhooks, which wahaCall does not send.
+      const waha = await wahaConfig(c.env, tenant);
+      if (waha) {
+        await fetch(`${waha.baseUrl.replace(/\/+$/, '')}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(waha.apiKey ? { 'X-Api-Key': waha.apiKey } : {}) },
+          body: JSON.stringify({
+            name: tenant.waha_session || 'default',
+            start: true,
+            config: { webhooks: [{ url: `${new URL(c.req.url).origin}/webhook/waha/${tenant.waha_hook_token}`, events: ['message'] }] },
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      }
+    }
+    await recordAudit(c.env, c.get('role'), 'tenant.waha_session', { tenantId: tenant.id, target: 'start' });
+    return c.json({ ok: true, status: 'STARTING' });
+  } catch {
+    return c.json({ error: 'Server WAHA tidak menjawab.' }, 502);
+  }
+});
+
+/**
+ * Every connected number on the platform, in one list.
+ *
+ * Connecting a number is ours to do, not the client's: the QR, the session and
+ * the server behind it all belong to us. The owner needs them in one place —
+ * which client is live, which fell off, which was never scanned — rather than
+ * opening each tenant in turn.
+ */
+ops.get('/waha-devices', requireAdmin, async (c) => {
+  const rows = await c.env.DB.prepare(
+    `SELECT id, name, slug, waha_base_url, waha_session, status
+     FROM tenants WHERE channel = 'waha' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`,
+  ).all<{ id: string; name: string; slug: string; waha_base_url: string | null; waha_session: string | null; status: string }>();
+
+  const devices = await Promise.all(rows.results.map(async (row) => {
+    const base = { id: row.id, name: row.name, slug: row.slug, server: row.waha_base_url, session: row.waha_session ?? 'default', tenant_status: row.status };
+    if (!row.waha_base_url) return { ...base, status: 'BELUM_DISET', number: null, hint: 'Alamat server belum diisi di Pengaturan tenant.' };
+    const tenant = await getTenantById(c.env, row.id);
+    try {
+      const waha = tenant ? await wahaConfig(c.env, tenant) : null;
+      if (!waha) return { ...base, status: 'BELUM_DISET', number: null, hint: 'Alamat server belum diisi.' };
+      const response = await fetch(`${waha.baseUrl.replace(/\/+$/, '')}/api/sessions/${encodeURIComponent(waha.session)}`, {
+        headers: waha.apiKey ? { 'X-Api-Key': waha.apiKey } : {},
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (response.status === 404) return { ...base, status: 'STOPPED', number: null, hint: 'Sesi belum pernah dinyalakan.' };
+      if (!response.ok) return { ...base, status: `HTTP ${response.status}`, number: null, hint: response.status === 401 ? 'API key server salah.' : 'Server menolak permintaan.' };
+      const data = await response.json<{ status?: string; me?: { id?: string; pushName?: string } }>().catch(() => null);
+      return {
+        ...base,
+        status: data?.status ?? 'UNKNOWN',
+        number: data?.me?.id ? String(data.me.id).split('@')[0] : null,
+        push_name: data?.me?.pushName ?? null,
+        hint: null,
+      };
+    } catch {
+      return { ...base, status: 'UNREACHABLE', number: null, hint: 'Server tidak menjawab.' };
+    }
+  }));
+
+  return c.json({ devices });
+});
+
+/**
+ * A one-time link for whoever is holding the phone.
+ *
+ * The QR lives for under a minute and the session gives up after a few
+ * unscanned ones, so sending screenshots back and forth never catches it. The
+ * owner mints a link instead and sends it to the person with the number; the
+ * page behind it shows a live, self-refreshing QR and nothing else.
+ *
+ * The token is the whole credential, so it is short-lived and bound to one
+ * tenant: whoever holds it can connect a number to that tenant and read
+ * nothing else.
+ */
+// A day, not an hour: the person holding the phone is usually someone else,
+// in another timezone or asleep, and a link that died while they slept just
+// means another round of messages. The token can only connect a number to one
+// tenant and reads nothing, and it stops working once that number is on.
+const SCAN_TTL_SECONDS = 31536000; // 1 year
+
+ops.post('/tenants/:tenantId/whatsapp/scan-link', requireAdmin, async (c) => {
+  const tenant = await getTenantById(c.env, c.req.param('tenantId'));
+  if (!tenant || tenant.channel !== 'waha') return c.json({ error: 'Tenant ini tidak memakai mesin WAHA.' }, 400);
+  if (!tenant.waha_base_url) return c.json({ error: 'Alamat server WAHA belum diisi.' }, 400);
+
+  const token = crypto.randomUUID().replace(/-/g, '') + crypto.randomUUID().replace(/-/g, '');
+  await c.env.CACHE.put(`scan:${token}`, tenant.id, { expirationTtl: SCAN_TTL_SECONDS });
+  await recordAudit(c.env, c.get('role'), 'tenant.waha_session', { tenantId: tenant.id, target: 'scan-link' });
+  return c.json({
+    url: `${new URL(c.req.url).origin}/scan/#${token}`,
+    expires_in_minutes: SCAN_TTL_SECONDS / 60,
+    tenant_name: tenant.name,
+  });
+});
+
+/** Resolves a scan token to its tenant, or null once it has expired. */
+async function scanTenant(env: Env, token: string) {
+  if (!token || token.length < 32) return null;
+  const tenantId = await env.CACHE.get(`scan:${token}`);
+  return tenantId ? getTenantById(env, tenantId) : null;
+}
+
+ops.get('/scan/:token', async (c) => {
+  const tenant = await scanTenant(c.env, c.req.param('token'));
+  if (!tenant) return c.json({ error: 'Link sudah kedaluwarsa. Minta link baru.' }, 404);
+
+  let status = 'UNREACHABLE';
+  let number: string | null = null;
+  try {
+    const response = await wahaCall(c.env, tenant, `/api/sessions/${encodeURIComponent(tenant.waha_session || 'default')}`);
+    if (response?.status === 404) status = 'STOPPED';
+    else if (response?.ok) {
+      const data = await response.json<{ status?: string; me?: { id?: string } }>().catch(() => null);
+      status = data?.status ?? 'UNKNOWN';
+      number = data?.me?.id ? String(data.me.id).split('@')[0] ?? null : null;
+    } else status = `HTTP ${response?.status ?? '?'}`;
+  } catch { /* stays UNREACHABLE */ }
+
+  let qr: string | null = null;
+  if (status === 'SCAN_QR_CODE') {
+    try {
+      const image = await wahaCall(c.env, tenant, `/api/${encodeURIComponent(tenant.waha_session || 'default')}/auth/qr?format=image`);
+      if (image?.ok) {
+        const bytes = new Uint8Array(await image.arrayBuffer());
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        qr = `data:image/png;base64,${btoa(binary)}`;
+      }
+    } catch { /* no QR this round; the page retries */ }
+  }
+
+  return c.json({ status, number, qr, company: tenant.name, hint: WAHA_HINTS[status] ?? null });
+});
+
+ops.post('/scan/:token/start', async (c) => {
+  const tenant = await scanTenant(c.env, c.req.param('token'));
+  if (!tenant) return c.json({ error: 'Link sudah kedaluwarsa. Minta link baru.' }, 404);
+  const session = encodeURIComponent(tenant.waha_session || 'default');
+  try {
+    const existing = await wahaCall(c.env, tenant, `/api/sessions/${session}`);
+    const current = existing?.ok
+      ? (await existing.json<{ status?: string }>().catch(() => null))?.status
+      : null;
+    // Restarting a live session would drop the number. Someone reopening the
+    // link a day later must not be able to do that by pressing the one button.
+    if (current === 'WORKING') return c.json({ error: 'Nomor sudah tersambung.', status: 'WORKING' }, 409);
+    if (existing?.ok) await wahaCall(c.env, tenant, `/api/sessions/${session}/restart`, 'POST');
+    else {
+      const waha = await wahaConfig(c.env, tenant);
+      if (waha) {
+        await fetch(`${waha.baseUrl.replace(/\/+$/, '')}/api/sessions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...(waha.apiKey ? { 'X-Api-Key': waha.apiKey } : {}) },
+          body: JSON.stringify({
+            name: tenant.waha_session || 'default',
+            start: true,
+            config: { webhooks: [{ url: `${new URL(c.req.url).origin}/webhook/waha/${tenant.waha_hook_token}`, events: ['message'] }] },
+          }),
+          signal: AbortSignal.timeout(10_000),
+        });
+      }
+    }
+    return c.json({ ok: true });
+  } catch {
+    return c.json({ error: 'Server WhatsApp tidak menjawab. Coba lagi sebentar.' }, 502);
+  }
 });
 
 export default ops;

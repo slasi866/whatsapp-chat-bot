@@ -23,15 +23,27 @@ export interface WahaConfig {
   apiKey: string | null;
 }
 
-/** WhatsApp Web addresses a person as 628...@c.us. */
+/** WhatsApp Web addresses a person as 628...@c.us or <id>@lid. */
 export function chatId(phone: string): string {
-  const digits = phone.replace(/[^0-9]/g, '');
-  return digits.endsWith('@c.us') ? digits : `${digits}@c.us`;
+  const trimmed = String(phone).trim();
+  if (trimmed.endsWith('@lid') || trimmed.endsWith('@c.us') || trimmed.endsWith('@s.whatsapp.net')) {
+    return trimmed;
+  }
+  const digits = trimmed.replace(/[^0-9]/g, '');
+  if (digits.length >= 15 && digits.startsWith('2')) {
+    return `${digits}@lid`;
+  }
+  return `${digits}@c.us`;
 }
 
 /** The phone number behind a chat id, for the inbound direction. */
 export function phoneFromChatId(id: string): string {
-  return String(id).split('@')[0]!.replace(/[^0-9]/g, '');
+  const trimmed = String(id).trim();
+  if (trimmed.endsWith('@lid')) {
+    const digits = trimmed.split('@')[0]!.replace(/[^0-9]/g, '');
+    return `${digits}@lid`;
+  }
+  return trimmed.split('@')[0]!.replace(/[^0-9]/g, '');
 }
 
 /**
@@ -86,10 +98,13 @@ async function send(config: WahaConfig, path: string, payload: unknown): Promise
   if (!response.ok) {
     throw new WhatsAppSendError(`WAHA menolak pesan (${response.status}): ${(await response.text()).slice(0, 300)}`, false);
   }
-  const json = (await response.json().catch(() => null)) as { id?: unknown; _data?: { id?: { id?: string } } } | null;
-  const id = typeof json?.id === 'string' ? json.id
-    : (json?.id as { id?: string } | undefined)?.id ?? json?._data?.id?.id ?? null;
-  return id ?? null;
+  const json = (await response.json().catch(() => null)) as Record<string, any> | null;
+  const keyId = typeof json?.key?.id === 'string' ? json.key.id : null;
+  const directId = typeof json?.id === 'string' ? json.id : null;
+  const nestedId = (json?.id as { id?: string } | undefined)?.id ?? json?._data?.id?.id ?? null;
+  const messageId = typeof json?.messageId === 'string' ? json.messageId : null;
+  const id = directId ?? keyId ?? nestedId ?? messageId ?? (response.ok ? `waha_${Date.now()}` : null);
+  return id;
 }
 
 export function createWahaClient(config: WahaConfig): WhatsAppClient {

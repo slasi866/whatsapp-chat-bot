@@ -53,6 +53,63 @@ export async function render({ isCurrent = () => true } = {}) {
     more.hidden = !hasMore; drawTable(documents); countHeading.textContent = `${documents.length} dari ${data.total} dokumen dimuat`;
   }
 
+  // --- AI Auto-Research --------------------------------------------------
+  const researchQueryInput = textarea({
+    id: 'ai-research-query',
+    rows: 3,
+    placeholder: 'Contoh: Mie Ayam Bakso Nakal Cikarang, jual mie ayam 15rb, bakso urat 18rb, es teh 5rb, buka jam 10.00-21.00 WIB, atau masukkan URL website/sosmed...',
+  });
+  const researchStatus = h('div', {});
+  const researchButton = button({
+    label: 'Mulai Riset AI & Buat Dokumen Otomatis',
+    variant: 'primary',
+    iconName: 'sparkles',
+    type: 'button',
+    onClick: async () => {
+      const q = researchQueryInput.value.trim();
+      if (!q) {
+        toast('Masukkan nama brand, URL website, atau info singkat bisnis Anda.', 'warn');
+        return;
+      }
+      setLoading(researchButton, true);
+      researchStatus.replaceChildren(
+        notice('AI sedang menganalisis dan menyusun dokumen Knowledge Base terstruktur... Mohon tunggu sekitar 10-20 detik.', 'info'),
+      );
+      try {
+        const res = await endpoints.autoResearchKnowledge(tenantId, { query: q, auto_save: true });
+        toast('Riset AI selesai! Dokumen bisnis berhasil dibuat dan diindeks.', 'success');
+        researchStatus.replaceChildren(
+          notice(
+            `Berhasil membuat ${res.documents?.length ?? 4} dokumen Knowledge Base otomatis (Profil Bisnis, Katalog Produk & Harga, Jam Buka & Pemesanan, serta FAQ). Dokumen langsung masuk ke antrean indeks di tabel bawah!`,
+            'success',
+          ),
+        );
+        researchQueryInput.value = '';
+        await refresh();
+      } catch (err) {
+        researchStatus.replaceChildren(notice(err.message, 'danger'));
+      } finally {
+        setLoading(researchButton, false);
+      }
+    },
+  });
+  const researchCard = card(
+    cardHead('⚡ Riset Otomatis dengan AI', badge('Otomatis', 'success')),
+    cardBody(
+      h(
+        'div',
+        { class: 'col', style: { gap: '14px' } },
+        h('p', {
+          class: 'muted t-sm',
+          text: 'Cukup masukkan nama brand, link website, atau deskripsi singkat bisnis Anda. AI akan meriset dan otomatis menghasilkan 4 dokumen lengkap siap pakai (Profil Bisnis, Produk & Harga, Jam Buka & Lokasi, serta FAQ). Sangat cepat tanpa perlu ketik manual satu per satu!',
+        }),
+        field({ label: 'Nama Bisnis / Brand, Website, atau Info Singkat', id: 'ai-research-query', control: researchQueryInput }),
+        h('div', { class: 'row' }, researchButton),
+        researchStatus,
+      ),
+    ),
+  );
+
   // --- Add document ------------------------------------------------------
 
   const titleInput = input({ id: 'd-title', placeholder: 'Daftar Harga 2026', required: true });
@@ -345,7 +402,8 @@ export async function render({ isCurrent = () => true } = {}) {
     h(
       'div',
       { class: 'col', style: { gap: '16px', maxWidth: '860px' } },
-      card(cardHead('Tambah dokumen'), addForm),
+      researchCard,
+      card(cardHead('Atau Tambah Dokumen Manual'), addForm),
       card(
         cardHead('Tes retrieval'),
         cardBody(

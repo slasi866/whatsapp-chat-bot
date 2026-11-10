@@ -1,10 +1,9 @@
 import type { Conversation, Env, Tenant } from '../types';
 import { reloadConversation } from './conversations';
 import { newId, nowSeconds } from './ids';
-import { getTenantToken } from './tenants';
-import { createWhatsAppClient, isWithinServiceWindow, splitForWhatsApp, WhatsAppSendError } from './whatsapp';
+import { isWithinServiceWindow, splitForWhatsApp, WhatsAppSendError } from './whatsapp';
 import { errorText, recordEvent } from './operations';
-import { whatsappClientFor } from './channel';
+import { channelReady, whatsappClientFor } from './channel';
 
 export interface Outbound {
   id: string; tenant_id: string; conversation_id: string | null; job_id: string | null;
@@ -64,17 +63,17 @@ export async function dispatchOutbound(env: Env, tenant: Tenant, row: Outbound):
   let waId: string | null = null;
   let accepted = false;
   try {
-    if (!tenant.wa_phone_number_id || !tenant.wa_token_enc) {
+    if (!channelReady(tenant)) {
       throw new WhatsAppSendError('Konfigurasi WhatsApp belum lengkap.', false);
     }
-    const token = await getTenantToken(env, tenant);
     if (row.conversation_id && !row.notification) {
       const current = await reloadConversation(env, row.conversation_id);
       if (current.owner_version !== row.owner_version || current.status !== row.expected_status || tenant.status !== 'active') {
         await updateDelivery(env, row.id, 'cancelled', 'Ownership berubah; pesan dibatalkan.');
         return 'cancelled';
       }
-      if (!row.template_name && !isWithinServiceWindow(current.last_inbound_at)) {
+      const isCloud = (tenant.channel ?? 'cloud') === 'cloud';
+      if (isCloud && !row.template_name && !isWithinServiceWindow(current.last_inbound_at)) {
         throw new WhatsAppSendError('Jendela balasan sudah berakhir. Gunakan template yang disetujui.', false);
       }
     }

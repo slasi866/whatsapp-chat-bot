@@ -21,6 +21,7 @@ export type AuditAction =
   | 'tenant.provider'
   | 'tenant.whatsapp_embedded'
   | 'tenant.whatsapp_disconnect'
+  | 'tenant.waha_session'
   | 'platform.llm'
   | 'lead.update'
   | 'beta.update';

@@ -13,13 +13,17 @@ import { applyTheme, onThemeChange, readTheme } from '../core/theme.js';
 
 const TENANT_NAV = [
   { view: 'setup', label: 'Mulai di sini', iconName: 'check' },
-  { view: 'inbox', label: 'Inbox', iconName: 'inbox' },
+  { view: 'inbox', label: 'Pesan masuk', iconName: 'inbox' },
   { view: 'sandbox', label: 'Coba bot', iconName: 'sparkles' },
-  { view: 'kb', label: 'Knowledge base', iconName: 'book' },
-  { view: 'leads', label: 'Lead', iconName: 'target' },
-  { view: 'usage', label: 'Pemakaian', iconName: 'chart' },
-  { view: 'operations', label: 'Operasional', iconName: 'alert' },
+  { view: 'kb', label: 'Info bisnis', iconName: 'book' },
+  { view: 'leads', label: 'Calon pelanggan', iconName: 'target' },
   { view: 'settings', label: 'Pengaturan', iconName: 'settings' },
+];
+
+/** Accessible via Ctrl+K command palette, not shown in the sidebar. */
+const TENANT_NAV_EXTRA = [
+  { view: 'usage', label: 'Pemakaian bulan ini', iconName: 'chart' },
+  { view: 'operations', label: 'Log aktivitas', iconName: 'alert' },
 ];
 
 const RAIL_KEY = 'sapa.rail';
@@ -254,7 +258,7 @@ export function buildShell({ onLogout }) {
 
     const activeTenant = route.tenantId ?? store.ownTenant?.id ?? null;
     if (activeTenant) {
-      for (const item of TENANT_NAV) {
+      for (const item of [...TENANT_NAV, ...TENANT_NAV_EXTRA]) {
         commands.push({
           id: `view-${item.view}`,
           section: store.tenant?.name ?? 'Company',
@@ -330,22 +334,10 @@ export function buildShell({ onLogout }) {
             current: nextRoute.name === 'tenants' || nextRoute.name === 'tenant-new',
           }),
           navItem({
-            href: '#/beta-requests',
-            label: 'Permintaan beta',
-            iconName: 'target',
-            current: nextRoute.name === 'beta-requests',
-          }),
-          navItem({
-            href: '#/platform',
-            label: 'Model & API key',
-            iconName: 'key',
-            current: nextRoute.name === 'platform',
-          }),
-          navItem({
-            href: '#/audit',
-            label: 'Riwayat perubahan',
-            iconName: 'shield',
-            current: nextRoute.name === 'audit',
+            href: '#/devices',
+            label: 'Perangkat WhatsApp',
+            iconName: 'inbox',
+            current: nextRoute.name === 'devices',
           }),
         ),
       );

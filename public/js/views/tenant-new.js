@@ -33,6 +33,11 @@ const LANGUAGES = [
   { value: 'jv', label: 'Basa Jawa' },
 ];
 
+const CHANNELS = [
+  { value: 'waha', label: 'WAHA (scan QR)' },
+  { value: 'cloud', label: 'Cloud API (Meta)' },
+];
+
 /** Turns a company name into a usable slug so the field is rarely typed. */
 function slugify(value) {
   return value
@@ -51,6 +56,7 @@ export async function render() {
     slug: input({ id: 'f-slug', placeholder: 'sinar-jaya', required: true, pattern: '[a-z0-9]+(-[a-z0-9]+)*' }),
     plan: select({ id: 'f-plan', value: 'growth', options: PLANS }),
     language: select({ id: 'f-lang', value: 'id', options: LANGUAGES }),
+    channel: select({ id: 'f-channel', value: 'waha', options: CHANNELS }),
     phone: input({ id: 'f-phone', placeholder: '123456789012345' }),
     escalation: input({ id: 'f-esc', placeholder: '628123456789' }),
     token: input({ id: 'f-token', type: 'password', placeholder: 'EAAG...' }),
@@ -95,6 +101,73 @@ export async function render() {
     if (!slugTouched) fields.slug.value = slugify(fields.name.value);
   });
 
+  // --- Channel-aware WhatsApp card ----------------------------------------
+
+  const metaGuideBtn = button({
+    label: 'Panduan ambil token Meta',
+    iconName: 'info',
+    size: 'sm',
+    onClick: () => openMetaGuide(),
+  });
+
+  const metaFields = h(
+    'div',
+    { class: 'col', style: { gap: '16px' } },
+    notice(
+      'Opsional: Nomor WhatsApp bisa diisi sekarang, atau dihubungkan nanti lewat tombol "Hubungkan WhatsApp via Facebook" di Pengaturan.',
+      'info',
+    ),
+    h(
+      'div',
+      { class: 'grid form' },
+      field({
+        label: 'Phone number ID',
+        id: 'f-phone',
+        control: fields.phone,
+        hint: 'Penentu tenant mana yang menerima pesan masuk.',
+      }),
+      field({
+        label: 'Meta access token',
+        id: 'f-token',
+        control: fields.token,
+      }),
+    ),
+  );
+
+  const wahaHint = notice(
+    'Setelah company dibuat, hubungkan nomor WhatsApp dengan scan QR di halaman Perangkat.',
+    'info',
+  );
+
+  const escalationField = field({
+    label: 'Nomor HP tim Anda',
+    id: 'f-esc',
+    control: fields.escalation,
+    hint: 'Bot akan menghubungi nomor ini saat perlu bantuan manusia.',
+  });
+
+  const waCardBody = h('div', {});
+  const waCardHead = h('div', {});
+  const waCard = card(waCardHead, cardBody(
+    h('div', { class: 'col', style: { gap: '16px' } },
+      waCardBody,
+      h('div', { class: 'grid form' }, escalationField),
+    ),
+  ));
+
+  const syncChannel = () => {
+    const ch = fields.channel.value;
+    if (ch === 'cloud') {
+      waCardHead.replaceChildren(cardHead('Sambungan WhatsApp — Cloud API', metaGuideBtn));
+      waCardBody.replaceChildren(metaFields);
+    } else {
+      waCardHead.replaceChildren(cardHead('Sambungan WhatsApp — WAHA'));
+      waCardBody.replaceChildren(wahaHint);
+    }
+  };
+  fields.channel.addEventListener('change', syncChannel);
+  syncChannel();
+
   const errorSlot = h('div', {});
   const submit = button({ label: 'Buat tenant', variant: 'primary', type: 'submit' });
 
@@ -107,14 +180,18 @@ export async function render() {
         setLoading(submit, true);
 
         try {
+          const ch = fields.channel.value;
           const result = await endpoints.createTenant({
             name: fields.name.value,
             slug: fields.slug.value,
             plan: fields.plan.value,
             language: fields.language.value,
-            wa_phone_number_id: fields.phone.value,
+            channel: ch,
+            ...(ch === 'cloud' ? {
+              wa_phone_number_id: fields.phone.value,
+              wa_access_token: fields.token.value,
+            } : {}),
             escalation_number: fields.escalation.value,
-            wa_access_token: fields.token.value,
             persona: fields.persona.value,
             greeting: fields.greeting.value,
             llm_provider: fields.provider.value,
@@ -147,65 +224,25 @@ export async function render() {
           { class: 'grid form' },
           field({ label: 'Nama company', id: 'f-name', control: fields.name }),
           field({
-            label: 'Slug',
+            label: 'ID singkat',
             id: 'f-slug',
             control: fields.slug,
-            hint: 'Huruf kecil, angka, dan tanda hubung.',
+            hint: 'Otomatis dari nama. Huruf kecil, angka, dan strip.',
           }),
           field({ label: 'Paket', id: 'f-plan', control: fields.plan }),
           field({ label: 'Bahasa bot', id: 'f-lang', control: fields.language }),
+          field({ label: 'Cara sambung WhatsApp', id: 'f-channel', control: fields.channel, hint: 'WAHA: cukup scan QR. Cloud API: perlu akun Meta Business.' }),
         ),
       ),
     ),
     h('div', { style: { height: '16px' } }),
-    card(
-      cardHead(
-        'Sambungan WhatsApp',
-        button({
-          label: 'Panduan ambil token Meta',
-          iconName: 'info',
-          size: 'sm',
-          onClick: () => openMetaGuide(),
-        }),
-      ),
-      cardBody(
-        h(
-          'div',
-          { class: 'col', style: { gap: '16px' } },
-          notice(
-            'Opsional: Nomor WhatsApp bisa diisi sekarang, atau dihubungkan nanti secara instan lewat tombol 1-Klik "Hubungkan WhatsApp via Facebook" di Pengaturan.',
-            'info',
-          ),
-          h(
-            'div',
-            { class: 'grid form' },
-            field({
-              label: 'Phone number ID',
-              id: 'f-phone',
-              control: fields.phone,
-              hint: 'Penentu tenant mana yang menerima pesan masuk.',
-            }),
-            field({
-              label: 'Meta access token',
-              id: 'f-token',
-              control: fields.token,
-            }),
-            field({
-              label: 'Nomor agent untuk eskalasi',
-              id: 'f-esc',
-              control: fields.escalation,
-              hint: 'Dikirimi notifikasi saat bot menyerahkan percakapan.',
-            }),
-          ),
-        ),
-      ),
-    ),
+    waCard,
     h('div', { style: { height: '16px' } }),
     card(
       cardHead('Model AI'),
       cardBody(
         h('div', { class: 'col', style: { gap: '16px' } },
-          notice('Pilih PesatRouter tanpa key sendiri, atau gunakan API key DeepSeek, Claude, OpenAI, maupun endpoint OpenAI-compatible. Simpan key provider hanya di kolom ini.', 'info'),
+          notice('Gunakan PesatRouter (tanpa perlu API key sendiri), atau masukkan API key dari DeepSeek, Claude, atau OpenAI.', 'info'),
           h('div', { class: 'grid form' },
             field({ label: 'Provider', id: 'f-provider', control: fields.provider }),
             h('div', { class: 'field' }, h('label', { for: 'f-model', text: 'Model' }), fields.model, modelHint),
@@ -223,13 +260,13 @@ export async function render() {
           'div',
           { class: 'col', style: { gap: '16px' } },
           field({
-            label: 'Tentang bisnis (persona)',
+            label: 'Deskripsi bisnis',
             id: 'f-persona',
             control: fields.persona,
-            hint: 'Konteks tetap yang selalu dibaca bot. Fakta yang berubah sebaiknya masuk knowledge base.',
+            hint: 'Ceritakan tentang bisnis ini. Bot akan pakai info ini untuk menjawab pelanggan.',
           }),
-          field({ label: 'Sapaan pertama', id: 'f-greeting', control: fields.greeting }),
-          notice('Mode penjualan hanya menawarkan produk dan fakta yang ada di Knowledge Base. Jika informasi tidak ditemukan, bot mengaku belum tahu dan menyerahkan chat ke agent.', 'warn'),
+          field({ label: 'Sapaan pertama', id: 'f-greeting', control: fields.greeting, hint: 'Pesan pembuka saat pelanggan pertama kali chat.' }),
+          notice('Bot hanya menjawab berdasarkan info bisnis dan dokumen yang diunggah. Kalau tidak tahu jawabannya, bot akan menyerahkan chat ke tim Anda.', 'warn'),
         ),
       ),
     ),
@@ -242,7 +279,7 @@ export async function render() {
   return h(
     'div',
     {},
-    pageHead('Tenant baru', 'Company yang akan dilayani bot.', [
+    pageHead('Tambah Company Baru', 'Isi data bisnis yang akan menggunakan bot WhatsApp.', [
       h(
         'a',
         { class: 'btn btn--ghost', href: '#/tenants' },

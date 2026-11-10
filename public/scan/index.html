@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Sambungkan nomor WhatsApp · Sapa AI</title>
+    <link rel="icon" href="/img/logo-mark.svg" />
+    <style>
+      /*
+       * Deliberately a single standalone page, not part of the console: the
+       * person opening it is holding a phone, has no account, and needs one
+       * thing only. Everything here serves the scan.
+       */
+      :root {
+        color-scheme: dark;
+        --bg: #0b1220;
+        --surface: #121a2b;
+        --line: #22304a;
+        --text: #e8eef9;
+        --muted: #93a3bd;
+        --brand: #00b3c7;
+        --ok: #0fb98a;
+        --warn: #e3a008;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: var(--bg);
+        color: var(--text);
+        font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+      .card {
+        width: 100%;
+        max-width: 460px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 26px 22px;
+        text-align: center;
+      }
+      h1 { font-size: 20px; margin: 14px 0 4px; }
+      p { margin: 8px 0; color: var(--muted); font-size: 14px; }
+      .company { color: var(--brand); font-weight: 600; }
+      .qr {
+        width: 260px; height: 260px; max-width: 100%;
+        margin: 18px auto 10px;
+        background: #fff; border-radius: 14px; padding: 10px;
+        display: block;
+      }
+      .frame {
+        width: 260px; height: 260px; max-width: 100%;
+        margin: 18px auto 10px;
+        border: 1px dashed var(--line); border-radius: 14px;
+        display: flex; align-items: center; justify-content: center;
+        color: var(--muted); font-size: 14px; padding: 16px;
+      }
+      .status {
+        display: inline-flex; align-items: center; gap: 8px;
+        font-size: 13px; padding: 5px 12px; border-radius: 999px;
+        border: 1px solid var(--line); color: var(--muted);
+      }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+      .ok .dot { background: var(--ok); } .ok { color: var(--ok); border-color: var(--ok); }
+      .wait .dot { background: var(--warn); } .wait { color: var(--warn); border-color: var(--warn); }
+      ol { text-align: left; color: var(--muted); font-size: 14px; padding-left: 20px; margin: 14px 0 0; }
+      li { margin: 6px 0; }
+      button {
+        margin-top: 16px; width: 100%;
+        background: var(--brand); color: #04212a; border: 0;
+        border-radius: 12px; padding: 13px 16px;
+        font: inherit; font-weight: 600; cursor: pointer;
+      }
+      button[disabled] { opacity: .55; cursor: default; }
+      .done { font-size: 34px; margin-bottom: 4px; }
+      @media (prefers-color-scheme: light) {
+        :root:not([data-theme="dark"]) {
+          color-scheme: light;
+          --bg: #f4f7fc; --surface: #fff; --line: #dbe3f0; --text: #10192b; --muted: #5a6b86;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" id="card">
+      <p>Memuat...</p>
+    </main>
+
+    <script type="module">
+      const token = location.hash.replace(/^#/, '');
+      const card = document.getElementById('card');
+      let timer = null;
+
+      function render(html) { card.innerHTML = html; }
+
+      function steps() {
+        return `
+          <ol>
+            <li>Buka WhatsApp di HP yang memegang nomor bisnis.</li>
+            <li>Masuk ke <b>Setelan &rsaquo; Perangkat tertaut</b>.</li>
+            <li>Ketuk <b>Tautkan perangkat</b>, lalu arahkan kamera ke kode di atas.</li>
+          </ol>`;
+      }
+
+      async function tick() {
+        if (!token) return render('<h1>Link tidak lengkap</h1><p>Minta link baru dari tim Sapa AI.</p>');
+
+        let data;
+        try {
+          const response = await fetch(`/api/scan/${token}`);
+          data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Gagal memuat.');
+        } catch (error) {
+          render(`<h1>Tidak bisa memuat</h1><p>${error.message}</p>`);
+          timer = setTimeout(tick, 6000);
+          return;
+        }
+
+        if (data.status === 'WORKING') {
+          clearTimeout(timer);
+          render(`
+            <div class="done">&#10003;</div>
+            <h1>Nomor sudah tersambung</h1>
+            <p>Nomor <b>+${data.number ?? ''}</b> kini terhubung ke bot <span class="company">${data.company}</span>.</p>
+            <p>Halaman ini boleh ditutup. Tidak ada langkah lain.</p>`);
+          return;
+        }
+
+        if (data.status === 'SCAN_QR_CODE' && data.qr) {
+          render(`
+            <span class="status wait"><i class="dot"></i> menunggu discan</span>
+            <h1>Sambungkan nomor WhatsApp</h1>
+            <p>untuk <span class="company">${data.company}</span></p>
+            <img class="qr" alt="Kode QR WhatsApp" src="${data.qr}" />
+            ${steps()}
+            <p>Kode berganti sendiri setiap beberapa detik. Biarkan halaman ini terbuka.</p>`);
+          timer = setTimeout(tick, 5000);
+          return;
+        }
+
+        // Stopped, failed, or starting: one button, and it says what it does.
+        const starting = data.status === 'STARTING';
+        render(`
+          <span class="status"><i class="dot"></i> ${starting ? 'menyiapkan' : 'belum tersambung'}</span>
+          <h1>Sambungkan nomor WhatsApp</h1>
+          <p>untuk <span class="company">${data.company}</span></p>
+          <div class="frame">${starting ? 'Menyiapkan kode QR...' : 'Tekan tombol di bawah untuk menampilkan kode QR.'}</div>
+          ${steps()}
+          <button id="start" ${starting ? 'disabled' : ''}>Tampilkan kode QR</button>`);
+
+        document.getElementById('start')?.addEventListener('click', async (event) => {
+          event.target.disabled = true;
+          event.target.textContent = 'Menyiapkan...';
+          try {
+            await fetch(`/api/scan/${token}/start`, { method: 'POST' });
+          } catch { /* the poll below reports the real state */ }
+          setTimeout(tick, 2500);
+        });
+        if (starting) timer = setTimeout(tick, 3000);
+      }
+
+      tick();
+    </script>
+  </body>
+</html>

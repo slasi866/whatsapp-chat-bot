@@ -30,6 +30,7 @@ import * as betaRequestsView from './views/beta-requests.js';
 import * as overviewView from './views/overview.js';
 import * as platformView from './views/platform.js';
 import * as auditView from './views/audit.js';
+import * as devicesView from './views/devices.js';
 import * as sandboxView from './views/sandbox.js';
 import * as setupView from './views/setup.js';
 
@@ -37,6 +38,7 @@ const VIEWS = {
   overview: { module: overviewView, title: 'Ringkasan', adminOnly: true },
   platform: { module: platformView, title: 'Pengaturan platform', adminOnly: true },
   audit: { module: auditView, title: 'Riwayat perubahan', adminOnly: true },
+  devices: { module: devicesView, title: 'Perangkat WhatsApp', adminOnly: true },
   setup: { module: setupView, title: 'Mulai di sini' },
   sandbox: { module: sandboxView, title: 'Coba bot' },
   tenants: { module: tenantsView, title: 'Daftar tenant', adminOnly: true },
