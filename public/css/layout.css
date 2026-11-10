@@ -118,6 +118,7 @@
   gap: var(--s-3);
   padding: var(--s-4) var(--s-3);
   background: var(--c-surface);
+  background-image: linear-gradient(180deg, var(--c-surface) 0%, var(--c-bg-2) 100%);
   border-right: 1px solid var(--c-border);
   z-index: var(--z-sidebar);
   overflow: hidden;
@@ -472,7 +473,8 @@
   position: relative;
   flex: 1;
   min-width: 0;
-  padding: var(--s-6) var(--s-6) var(--s-9);
+  max-width: 1200px;
+  padding: var(--s-7) var(--s-7) var(--s-9);
   isolation: isolate;
 }
 

@@ -14,6 +14,7 @@ import { transition } from './core/motion.js';
 import { buildShell } from './components/shell.js';
 import { BRAND } from './components/brand.js';
 import { initTheme } from './core/theme.js';
+import { initI18n, onLocaleChange, t } from './core/i18n.js';
 import { button } from './components/ui.js';
 import { errorCard, skeletonTable } from './components/feedback.js';
 import { renderLogin } from './views/login.js';
@@ -209,6 +210,9 @@ async function handleRoute() {
 
 initTheme();
 startRouter(handleRoute);
+onLocaleChange(() => {
+  if (store.key && shell) handleRoute();
+});
 
 /**
  * A one-click sign-in link, as #k=<api key>.
@@ -232,6 +236,7 @@ function keyFromLink() {
 }
 
 (async function boot() {
+  await initI18n();
   const stored = keyFromLink() ?? loadStoredKey();
   if (!stored) {
     showLogin();

@@ -32,7 +32,7 @@ const MANUAL_STEPS = [
   },
   {
     title: 'Tempel di menu lipat Opsi Pengembang',
-    body: 'Di Pengaturan Sapa Studio, buka menu lipat "Opsi Pengembang" lalu tempel Phone Number ID dan Token.',
+    body: 'Di Pengaturan Pesat Dashboard, buka menu lipat "Opsi Pengembang" lalu tempel Phone Number ID dan Token.',
   },
 ];
 

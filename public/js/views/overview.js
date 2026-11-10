@@ -115,32 +115,32 @@ export async function render({ isCurrent = () => true } = {}) {
     'div',
     { class: 'grid cols stagger-lift' },
     statTile({
-      label: 'Total company',
+      label: 'Total Bisnis',
       value: fmtNumber(total),
       count: total,
       format: fmtNumber,
       iconName: 'building',
-      sub: `${fmtNumber(active)} sedang aktif`,
+      sub: `${fmtNumber(active)} bot aktif`,
     }),
     statTile({
       label: 'Nomor WhatsApp',
       value: `${fmtNumber(connected)} / ${fmtNumber(total)}`,
       iconName: 'inbox',
       sub: connected === total && total > 0
-        ? 'Semua nomor sudah terhubung'
-        : `${fmtNumber(total - connected)} belum terhubung`,
+        ? 'Semua nomor sudah tersambung'
+        : `${fmtNumber(total - connected)} belum tersambung`,
       meter: {
         percent: total ? (connected / total) * 100 : 0,
         state: total && connected < total ? 'warn' : 'ok',
       },
     }),
     statTile({
-      label: 'Model AI',
-      value: platform?.model || 'belum diatur',
+      label: 'Model AI Bot',
+      value: platform?.model || 'pesat-flash',
       iconName: 'sparkles',
       sub: platform?.key_set
-        ? `${platform.provider} · siap dipakai`
-        : 'API key belum diisi',
+        ? `${platform.provider} · siap melayani`
+        : 'PesatRouter · Siap digunakan',
     }),
   );
 
@@ -149,14 +149,14 @@ export async function render({ isCurrent = () => true } = {}) {
     { class: 'grid cards stagger-lift' },
     quickAction({
       href: '#/devices',
-      label: 'Hubungkan nomor WhatsApp',
-      sub: connected < total ? `${total - connected} company belum terhubung` : 'Semua nomor sudah terhubung',
+      label: 'Hubungkan Nomor WhatsApp',
+      sub: connected < total ? `${total - connected} bisnis belum terhubung` : 'Semua nomor WhatsApp sudah terhubung',
       iconName: 'inbox',
     }),
     quickAction({
       href: '#/tenants/new',
-      label: 'Tambah company baru',
-      sub: 'Daftarkan bisnis baru dan aktifkan bot-nya',
+      label: 'Tambah Bisnis Baru',
+      sub: 'Daftarkan toko atau brand baru untuk mengaktifkan bot WhatsApp-nya',
       iconName: 'plus',
     }),
   );
@@ -167,20 +167,23 @@ export async function render({ isCurrent = () => true } = {}) {
         cardBody(
           emptyState({
             iconName: 'building',
-            title: 'Belum ada company',
-            message: 'Tambahkan company pertama untuk mulai menggunakan bot WhatsApp.',
+            title: 'Belum ada bisnis',
+            message: 'Tambahkan bisnis atau toko pertama Anda untuk mulai mengaktifkan bot WhatsApp.',
           }),
         ),
       );
+
+  const uniqueNumbers = [...new Set([...numberByTenant.values()].map((d) => `+${d.number}`))];
+  const subtitle = connected > 0
+    ? `${fmtNumber(total)} bisnis terdaftar · ${fmtNumber(connected)} nomor aktif ${uniqueNumbers.length ? `(${uniqueNumbers.join(', ')})` : ''}`
+    : `${fmtNumber(total)} bisnis terdaftar · Belum ada nomor WhatsApp tersambung`;
 
   const node = h(
     'div',
     {},
     pageHead(
       `${greeting()}`,
-      connected > 0 && numberByTenant.size > 0
-        ? `${fmtNumber(total)} company · ${[...numberByTenant.values()].map((d) => `+${d.number}`).join(', ')} tersambung`
-        : `${fmtNumber(total)} company, ${fmtNumber(connected)} tersambung.`,
+      subtitle,
       [],
       'Platform',
     ),
@@ -200,7 +203,7 @@ export async function render({ isCurrent = () => true } = {}) {
     tenants.length ? h(
       'div',
       { class: 'section-title' },
-      h('h2', { text: 'Daftar Company' }),
+      h('h2', { text: 'Daftar Bisnis & Toko' }),
       total > 6
         ? h('a', { class: 'btn btn--sm', href: '#/tenants' }, h('span', { class: 'btn-label', text: `Lihat semua (${fmtNumber(total)})` }))
         : null,

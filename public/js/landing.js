@@ -235,7 +235,7 @@ function showKey(data) {
   const open = document.createElement('a');
   open.className = 'lbtn lbtn--primary';
   open.href = '/app/';
-  open.textContent = 'Buka Studio dan tempel key';
+  open.textContent = 'Buka Dashboard dan tempel key';
 
   panel.append(title, lede, keyRow, warn, open);
   form.replaceWith(panel);

@@ -824,7 +824,9 @@
 /* Beta request form */
 .beta-form { display: grid; gap: 14px; max-width: 540px; margin: 24px auto 0; text-align: left; }
 .beta-form label { display: grid; gap: 6px; }
-.beta-form input, .beta-form select, .beta-form textarea { width: 100%; padding: 10px; border: 1px solid var(--c-border); border-radius: 8px; color: var(--c-text); background: var(--c-surface); font: inherit; }
+.beta-form input, .beta-form select, .beta-form textarea { width: 100%; padding: 10px; border: 1px solid var(--l-border-strong); border-radius: 8px; color: var(--l-text); background: var(--l-surface-2); font: inherit; }
+.beta-form input:focus, .beta-form select:focus, .beta-form textarea:focus { outline: none; border-color: var(--l-accent); box-shadow: 0 0 0 3px rgba(0, 214, 143, 0.18); }
+.beta-form label { color: var(--l-text-2); font-size: var(--t-md); font-weight: 550; }
 
 /* --- Beginner guide ------------------------------------------------------ */
 

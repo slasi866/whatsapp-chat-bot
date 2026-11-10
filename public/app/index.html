@@ -1,31 +1,26 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="Sapa Studio: console untuk mengelola chatbot WhatsApp multi-tenant Sapa AI."
+      content="Pesat Dashboard: kelola chatbot WhatsApp bisnis Anda dengan mudah."
     />
-    <meta name="theme-color" content="#00b3c7" />
-    <title>Sapa Studio</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>Pesat Dashboard</title>
 
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/img/logo-mark.svg" />
 
-    <!--
-      Theme replay. The stored choice is applied before the first paint so a
-      reload never flashes the light palette at a viewer who picked dark.
-      core/theme.js owns the same storage key once the module graph loads.
-    -->
     <script>
       try {
         var mode = localStorage.getItem('sapa.theme');
-        if (mode === 'dark' || mode === 'light') document.documentElement.dataset.theme = mode;
+        document.documentElement.dataset.theme = (mode === 'dark') ? 'dark' : 'light';
       } catch (error) {
-        /* Private browsing: fall back to the system preference. */
+        document.documentElement.dataset.theme = 'light';
       }
     </script>
 
@@ -55,7 +50,7 @@
 
     <noscript>
       <div style="padding: 24px">
-        Sapa Studio membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.
+        Pesat Dashboard membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.
       </div>
     </noscript>
 

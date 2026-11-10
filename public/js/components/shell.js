@@ -10,6 +10,7 @@ import { agentName, isAdmin, setAgentName, store } from '../core/store.js';
 import { go, tenantPath } from '../core/router.js';
 import { endpoints } from '../core/api.js';
 import { applyTheme, onThemeChange, readTheme } from '../core/theme.js';
+import { locale, switchLocale, onLocaleChange, t } from '../core/i18n.js';
 
 const TENANT_NAV = [
   { view: 'setup', label: 'Mulai di sini', iconName: 'check' },
@@ -29,10 +30,43 @@ const TENANT_NAV_EXTRA = [
 const RAIL_KEY = 'sapa.rail';
 
 const THEME_OPTIONS = [
-  { mode: 'light', iconName: 'sun', title: 'Tema terang' },
+  { mode: 'light', iconName: 'sun', title: 'Tema terang (Putih)' },
   { mode: 'dark', iconName: 'moon', title: 'Tema gelap' },
-  { mode: 'system', iconName: 'monitor', title: 'Ikuti sistem' },
 ];
+
+function langSwitch() {
+  const node = h('div', { class: 'theme-switch', role: 'group', 'aria-label': 'Pilihan Bahasa / Language' });
+  const btnId = h(
+    'button',
+    {
+      type: 'button',
+      title: 'Bahasa Indonesia',
+      'aria-label': 'Bahasa Indonesia',
+      style: { fontWeight: '700', fontSize: '11px', padding: '0 8px', letterSpacing: '0.04em' },
+      onClick: () => switchLocale('id'),
+    },
+    'ID',
+  );
+  const btnEn = h(
+    'button',
+    {
+      type: 'button',
+      title: 'English',
+      'aria-label': 'English',
+      style: { fontWeight: '700', fontSize: '11px', padding: '0 8px', letterSpacing: '0.04em' },
+      onClick: () => switchLocale('en'),
+    },
+    'EN',
+  );
+  const paint = (l) => {
+    btnId.setAttribute('aria-pressed', String(l === 'id'));
+    btnEn.setAttribute('aria-pressed', String(l === 'en'));
+  };
+  node.append(btnId, btnEn);
+  paint(locale());
+  onLocaleChange(paint);
+  return node;
+}
 
 function navItem({ href, label, iconName, current }) {
   return h(
@@ -131,7 +165,7 @@ export function buildShell({ onLogout }) {
     h(
       'div',
       { class: 'sidebar-head' },
-      brandLockup({ href: '#/', sub: 'Studio' }),
+      brandLockup({ href: '#/', sub: 'Dashboard' }),
       railToggle,
     ),
     sidebarScroll,
@@ -209,7 +243,7 @@ export function buildShell({ onLogout }) {
     const name = agentName();
     agentChip.replaceChildren(
       icon('user', 14),
-      h('span', { class: 'label', text: name || 'Siapa Anda?' }),
+      h('span', { class: 'label', text: name || (isAdmin() ? 'Super Admin' : 'Agent CS') }),
     );
     agentChip.dataset.unset = name ? 'false' : 'true';
   }
@@ -225,6 +259,7 @@ export function buildShell({ onLogout }) {
       { class: 'row push', style: { gap: '10px' } },
       agentChip,
       paletteTrigger,
+      langSwitch(),
       themeSwitch(),
       h('span', {
         class: 'hint t-xs faint',
@@ -310,9 +345,15 @@ export function buildShell({ onLogout }) {
 
   // --- Navigation --------------------------------------------------------
 
+  let lastTitle = null;
+  onLocaleChange(() => {
+    if (route.name) setNav(route, lastTitle);
+  });
+
   /** Redraws navigation and breadcrumbs for the current route. */
   function setNav(nextRoute, title = null) {
     route = nextRoute;
+    lastTitle = title;
     const groups = [];
 
     if (isAdmin()) {
@@ -320,22 +361,22 @@ export function buildShell({ onLogout }) {
         h(
           'div',
           { class: 'nav-group' },
-          h('div', { class: 'nav-label', text: 'Platform' }),
+          h('div', { class: 'nav-label', text: t('nav.platform') }),
           navItem({
             href: '#/overview',
-            label: 'Ringkasan',
+            label: t('nav.overview'),
             iconName: 'home',
             current: nextRoute.name === 'overview',
           }),
           navItem({
             href: '#/tenants',
-            label: 'Daftar tenant',
+            label: t('nav.tenants'),
             iconName: 'building',
             current: nextRoute.name === 'tenants' || nextRoute.name === 'tenant-new',
           }),
           navItem({
             href: '#/devices',
-            label: 'Perangkat WhatsApp',
+            label: t('nav.devices'),
             iconName: 'inbox',
             current: nextRoute.name === 'devices',
           }),
@@ -348,7 +389,7 @@ export function buildShell({ onLogout }) {
         h(
           'div',
           { class: 'nav-group' },
-          h('div', { class: 'nav-label', text: 'Company' }),
+          h('div', { class: 'nav-label', text: t('nav.company') }),
           h(
             'div',
             { class: 'nav-tenant', title: store.tenant.name },
@@ -363,7 +404,7 @@ export function buildShell({ onLogout }) {
           TENANT_NAV.map((item) =>
             navItem({
               href: tenantPath(nextRoute.tenantId, item.view),
-              label: item.label,
+              label: t(`nav.${item.view}`) || item.label,
               iconName: item.iconName,
               current: nextRoute.name === item.view,
             }),

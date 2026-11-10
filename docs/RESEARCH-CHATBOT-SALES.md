@@ -66,3 +66,4 @@ Anda adalah Asisten Penjualan & Konsultan Resmi yang ramah khas CS online shop I
 3. **Optimasi Latensi**:
    - Gunakan `max_batch_timeout = 0` pada Cloudflare Queues agar pesan langsung diproses tanpa menunggu jeda batching.
    - Gunakan model cepat (`pesat-flash` / Gemini Flash / DeepSeek Chat) untuk interaksi pesan langsung di WhatsApp.
+

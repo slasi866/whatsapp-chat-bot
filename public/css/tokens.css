@@ -11,14 +11,14 @@
 :root {
   color-scheme: light;
 
-  /* Neutrals: clean white ground */
+  /* Neutrals: clean white ground with enough contrast for cards */
   --c-bg: #ffffff;
-  --c-bg-2: #f5f7fa;
+  --c-bg-2: #f3f5f9;
   --c-surface: #ffffff;
-  --c-surface-2: #f8f9fb;
-  --c-surface-3: #f0f2f5;
-  --c-border: #e4e9f2;
-  --c-border-strong: #ccd5e4;
+  --c-surface-2: #f6f7fa;
+  --c-surface-3: #eef0f5;
+  --c-border: #e0e5ef;
+  --c-border-strong: #c5cede;
   --c-text: #0a1220;
   --c-text-2: #515d70;
   --c-text-3: #8492a6;
@@ -88,13 +88,13 @@
   --r-full: 999px;
 
   /* Elevation: layered rather than one flat drop */
-  --sh-1: 0 1px 2px rgba(10, 18, 32, 0.05);
+  --sh-1: 0 1px 3px rgba(10, 18, 32, 0.08), 0 1px 2px rgba(10, 18, 32, 0.04);
   --sh-2:
-    0 1px 2px rgba(10, 18, 32, 0.05), 0 4px 12px rgba(10, 18, 32, 0.06),
-    0 12px 28px rgba(10, 18, 32, 0.05);
+    0 2px 4px rgba(10, 18, 32, 0.06), 0 6px 16px rgba(10, 18, 32, 0.08),
+    0 16px 32px rgba(10, 18, 32, 0.06);
   --sh-3:
-    0 2px 6px rgba(10, 18, 32, 0.08), 0 12px 32px rgba(10, 18, 32, 0.14),
-    0 32px 64px rgba(10, 18, 32, 0.12);
+    0 4px 8px rgba(10, 18, 32, 0.1), 0 16px 40px rgba(10, 18, 32, 0.16),
+    0 36px 72px rgba(10, 18, 32, 0.12);
   --sh-brand: 0 6px 18px rgba(0, 165, 120, 0.28);
   --sh-glow: 0 0 0 1px rgba(0, 196, 137, 0.18), 0 10px 30px rgba(0, 169, 189, 0.16);
   /* Inner top highlight that makes a surface read as lit rather than printed. */
@@ -151,74 +151,9 @@
 }
 
 /**
- * Dark palette. CSS has no way to declare one block and apply it to two
- * selectors, so the system-preference rule and the explicit-override rule
- * carry the same list.
+ * Explicit Dark Theme (only activated if user explicitly chooses dark mode).
+ * By default, the application is always clean white.
  */
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-
-    --c-bg: #070a11;
-    --c-bg-2: #04060a;
-    --c-surface: #0f141d;
-    --c-surface-2: #151c27;
-    --c-surface-3: #1d2635;
-    --c-border: #1e2836;
-    --c-border-strong: #324153;
-    --c-text: #e9eff7;
-    --c-text-2: #9bacc0;
-    --c-text-3: #6d7f95;
-
-    --c-brand: #24e3a5;
-    --c-brand-2: #35d3f0;
-    --c-brand-3: #7b9cff;
-    --c-brand-hover: #4ff0bb;
-    --c-brand-ink: #032a20;
-    --c-brand-soft: #0c3229;
-    --c-brand-ring: rgba(36, 227, 165, 0.3);
-    --g-brand: linear-gradient(135deg, #24e3a5 0%, #35d3f0 52%, #7b9cff 100%);
-    --g-brand-soft: linear-gradient(135deg, #24e3a5 0%, #35d3f0 100%);
-    --g-brand-dim: linear-gradient(
-      135deg,
-      rgba(36, 227, 165, 0.16),
-      rgba(53, 211, 240, 0.12) 55%,
-      rgba(123, 156, 255, 0.14)
-    );
-    --g-canvas:
-      radial-gradient(900px 520px at 10% -10%, rgba(36, 227, 165, 0.12), transparent 62%),
-      radial-gradient(820px 520px at 94% 0%, rgba(123, 156, 255, 0.13), transparent 60%);
-
-    --c-accent: #a58bff;
-    --c-accent-soft: #221d3d;
-
-    --c-success: #3ddc87;
-    --c-success-soft: #0d2f1f;
-    --c-warn: #fbbf24;
-    --c-warn-soft: #2f2510;
-    --c-danger: #ff7f8f;
-    --c-danger-soft: #331519;
-    --c-info: #7dbcf5;
-    --c-info-soft: #0f2637;
-
-    --c-chat-bg: #05080d;
-    --c-bubble-in: #151c27;
-    --c-bubble-out: #0d3a2d;
-
-    --c-overlay: rgba(0, 0, 0, 0.68);
-    --c-glass: rgba(15, 20, 29, 0.74);
-    --c-glass-2: rgba(15, 20, 29, 0.5);
-    --c-hairline: rgba(255, 255, 255, 0.06);
-
-    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.44);
-    --sh-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 18px rgba(0, 0, 0, 0.42);
-    --sh-3: 0 2px 8px rgba(0, 0, 0, 0.5), 0 18px 44px rgba(0, 0, 0, 0.58);
-    --sh-brand: 0 6px 20px rgba(36, 227, 165, 0.24);
-    --sh-glow: 0 0 0 1px rgba(36, 227, 165, 0.2), 0 12px 34px rgba(53, 211, 240, 0.14);
-    --sh-inset: inset 0 1px 0 rgba(255, 255, 255, 0.05);
-  }
-}
-
 :root[data-theme="dark"] {
   color-scheme: dark;
 

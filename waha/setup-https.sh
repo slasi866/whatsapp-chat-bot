@@ -69,3 +69,4 @@ echo "1. Buka Dashboard Sapa/Pesat Bot > Pengaturan Tenant"
 echo "2. Ubah kolom 'Alamat server WAHA' menjadi: https://$DOMAIN"
 echo "3. Simpan perubahan. Sekarang seluruh lalu lintas API terenkripsi aman!"
 echo "=========================================================="
+

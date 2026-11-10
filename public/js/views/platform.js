@@ -284,7 +284,7 @@ export async function render({ isCurrent = () => true } = {}) {
     type: 'password',
     placeholder: extras.email?.key_set ? 'tersimpan, kosongkan bila tidak diubah' : 're_... dari Resend',
   });
-  const emailFromInput = input({ id: 'p-email-from', value: extras.email?.from ?? '', placeholder: 'Sapa <notif@domainanda.com>' });
+  const emailFromInput = input({ id: 'p-email-from', value: extras.email?.from ?? '', placeholder: 'Pesat <notif@domainanda.com>' });
   const emailToInput = input({ id: 'p-email-to', value: extras.email?.to ?? '', placeholder: 'anda@domainanda.com' });
 
   const metaAppIdInput = input({
