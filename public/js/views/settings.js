@@ -114,7 +114,10 @@ export async function render({ isCurrent = () => true } = {}) {
   async function readiness() {
     try { const data = await endpoints.readiness(tenantId); if (!isCurrent()) return;
       mount(readinessSlot, card(cardHead(data.ready ? 'Semua siap!' : 'Persiapan sebelum mulai'), cardBody(
-        h('ul', {}, data.checks.map((check) => h('li', { text: `${check.ok ? '✓' : '○'} ${check.label}` }))),
+        h('ul', { style: { listStyle: 'none', padding: 0, margin: '8px 0', display: 'flex', flexDirection: 'column', gap: '8px' } }, data.checks.map((check) => h('li', { style: { display: 'inline-flex', alignItems: 'center', gap: '8px', color: check.ok ? 'var(--c-brand)' : 'var(--c-text-muted)' } }, [
+          check.ok ? icon('check', 14) : icon('alert', 14),
+          h('span', { text: check.label, style: { color: 'var(--c-text)' } }),
+        ]))),
         h('p', { class: 'hint', text: 'Setelah mengubah pengaturan, sebaiknya tes ulang bot untuk memastikan semuanya berjalan.' }))));
     } catch (error) { mount(readinessSlot, notice(error.message, 'warn')); }
   }

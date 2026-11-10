@@ -80,7 +80,7 @@ export function renderLogin(onSubmit) {
   const errorSlot = h('div', {});
 
   const submit = button({
-    label: 'Masuk ke Dashboard →',
+    label: 'Masuk ke Dashboard',
     variant: 'primary',
     type: 'submit',
     block: true,
@@ -160,8 +160,8 @@ export function renderLogin(onSubmit) {
       h(
         'span',
         { class: 'col', style: { gap: '0' } },
-        h('span', { class: 'strong', style: { fontSize: '18px', color: '#0f172a' }, text: BRAND.name }),
-        h('span', { class: 't-xs', style: { color: '#00a578', fontWeight: '700', letterSpacing: '0.12em' }, text: 'STUDIO' }),
+        h('span', { class: 'strong', style: { fontSize: '18px', color: 'var(--c-text)' }, text: BRAND.name }),
+        h('span', { class: 't-xs', style: { color: 'var(--c-brand)', fontWeight: '700', letterSpacing: '0.12em' }, text: 'STUDIO' }),
       ),
     ),
     h(
@@ -185,8 +185,8 @@ export function renderLogin(onSubmit) {
           h(
             'div',
             { class: 'col', style: { gap: '2px' } },
-            h('div', { class: 'strong t-sm', style: { color: '#0f172a' }, text: point.title }),
-            h('div', { class: 't-xs', style: { color: '#64748b' }, text: point.body }),
+            h('div', { class: 'strong t-sm', style: { color: 'var(--c-text)' }, text: point.title }),
+            h('div', { class: 't-xs', style: { color: 'var(--c-text-2)' }, text: point.body }),
           ),
         ),
       ),
@@ -196,22 +196,22 @@ export function renderLogin(onSubmit) {
   const langIdBtn = h('button', {
     type: 'button',
     class: 'btn btn--sm',
-    style: { fontWeight: locale() === 'id' ? '700' : '500', background: locale() === 'id' ? '#ffffff' : 'transparent', border: locale() === 'id' ? '1px solid #cbd5e1' : 'none' },
+    style: { fontWeight: locale() === 'id' ? '700' : '500', background: locale() === 'id' ? 'var(--c-surface)' : 'transparent', border: locale() === 'id' ? '1px solid var(--c-border)' : '1px solid transparent', color: 'var(--c-text)' },
     onClick: async () => {
       await switchLocale('id');
       location.reload();
     },
-  }, '🇮🇩 ID');
+  }, 'ID');
 
   const langEnBtn = h('button', {
     type: 'button',
     class: 'btn btn--sm',
-    style: { fontWeight: locale() === 'en' ? '700' : '500', background: locale() === 'en' ? '#ffffff' : 'transparent', border: locale() === 'en' ? '1px solid #cbd5e1' : 'none' },
+    style: { fontWeight: locale() === 'en' ? '700' : '500', background: locale() === 'en' ? 'var(--c-surface)' : 'transparent', border: locale() === 'en' ? '1px solid var(--c-border)' : '1px solid transparent', color: 'var(--c-text)' },
     onClick: async () => {
       await switchLocale('en');
       location.reload();
     },
-  }, '🇬🇧 EN');
+  }, 'EN');
 
   const node = h(
     'div',

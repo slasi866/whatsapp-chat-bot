@@ -159,7 +159,12 @@ function tenantCard(tenant) {
       waBadge(tenant),
       badge(tenant.status, tenant.status === 'active' ? 'success' : null),
       quotaBadge(tenant),
-      h('span', { class: 'push t-sm strong', style: { color: 'var(--c-brand)' }, text: 'Buka →' }),
+      h(
+        'span',
+        { class: 'push t-sm strong row', style: { color: 'var(--c-brand)', gap: '4px' } },
+        h('span', { text: 'Buka' }),
+        icon('arrowRight', 12),
+      ),
     ),
   );
 }

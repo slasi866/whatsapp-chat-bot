@@ -94,7 +94,7 @@ export async function render({ isCurrent = () => true } = {}) {
     },
   });
   const researchCard = card(
-    cardHead('⚡ Riset Otomatis dengan AI', badge('Otomatis', 'success')),
+    cardHead('Riset Otomatis dengan AI', badge('Otomatis', 'success')),
     cardBody(
       h(
         'div',

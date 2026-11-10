@@ -45,7 +45,7 @@ function langSwitch() {
       style: { fontWeight: '700', fontSize: '11px', padding: '0 10px', letterSpacing: '0.04em', display: 'inline-flex', alignItems: 'center', gap: '4px' },
       onClick: () => switchLocale('id'),
     },
-    '🇮🇩 ID',
+    'ID',
   );
   const btnEn = h(
     'button',
@@ -56,7 +56,7 @@ function langSwitch() {
       style: { fontWeight: '700', fontSize: '11px', padding: '0 10px', letterSpacing: '0.04em', display: 'inline-flex', alignItems: 'center', gap: '4px' },
       onClick: () => switchLocale('en'),
     },
-    '🇬🇧 EN',
+    'EN',
   );
   const paint = (l) => {
     btnId.setAttribute('aria-pressed', String(l === 'id'));

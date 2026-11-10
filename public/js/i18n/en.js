@@ -93,7 +93,7 @@ export default {
   'overview.no_company': 'No businesses yet',
   'overview.no_company_msg': 'Add your first business to start using the WhatsApp bot.',
   'overview.company_list': 'Businesses & Stores',
-  'overview.see_all': 'See all →',
+  'overview.see_all': 'See all',
   'overview.connected': 'connected',
   'overview.not_connected_badge': 'not connected',
   'overview.ai_warning': 'AI API key is not set — bot cannot reply to messages. Please configure it in Settings.',

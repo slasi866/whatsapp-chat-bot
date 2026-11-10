@@ -12,6 +12,7 @@ import { icon } from '../components/icon.js';
 
 /**
  * Modern, high-contrast, executive-level platform overview.
+ * Pure Tailwind/Lucide SVG icons only — zero emojis.
  */
 
 export function skeleton() {
@@ -30,7 +31,7 @@ function greeting() {
   else if (hour < 15) timeStr = t('overview.greeting_afternoon');
   else if (hour < 19) timeStr = t('overview.greeting_evening');
 
-  return locale() === 'id' ? `${timeStr}, Admin 👋` : `${timeStr}, Admin 👋`;
+  return `${timeStr}, Admin`;
 }
 
 function tenantTile(tenant, deviceInfo) {
@@ -65,7 +66,7 @@ function tenantTile(tenant, deviceInfo) {
         { class: 'push row', style: { gap: '6px' } },
         badge(tenant.plan.toUpperCase(), 'brand'),
         isActive
-          ? badge(locale() === 'en' ? '● Active' : '● Aktif', 'success', true)
+          ? badge(locale() === 'en' ? 'Active' : 'Aktif', 'success', true)
           : badge(locale() === 'en' ? 'Inactive' : 'Nonaktif', 'neutral'),
       ),
     ),
@@ -78,8 +79,8 @@ function tenantTile(tenant, deviceInfo) {
         h('div', { class: 'k', text: t('overview.wa_number') }),
         h(
           'div',
-          { class: 'v t-sm row', style: { gap: '6px', color: connected && phoneNumber ? '#059669' : '#64748b' } },
-          connected && phoneNumber ? icon('inbox', 14) : null,
+          { class: 'v t-sm row', style: { gap: '6px', color: connected && phoneNumber ? 'var(--c-brand)' : 'var(--c-text-2)' } },
+          connected && phoneNumber ? icon('whatsapp', 14) : null,
           connected && phoneNumber ? phoneNumber : (locale() === 'en' ? 'Not connected' : 'Belum tersambung'),
         ),
       ),
@@ -120,7 +121,8 @@ function tenantTile(tenant, deviceInfo) {
             style: { gap: '6px' },
           },
           icon('inbox', 13),
-          h('span', { class: 'btn-label', text: locale() === 'en' ? 'Open Inbox →' : 'Buka Pesan →' }),
+          h('span', { class: 'btn-label', text: locale() === 'en' ? 'Open Inbox' : 'Buka Pesan' }),
+          icon('arrowRight', 12),
         ),
       ),
     ),
@@ -218,8 +220,8 @@ export async function render({ isCurrent = () => true } = {}) {
     firstActiveTenant
       ? quickAction({
           href: tenantPath(firstActiveTenant.id, 'kb'),
-          label: locale() === 'en' ? '⚡ AI Auto-Research KB' : '⚡ Riset Otomatis Info Bisnis',
-          sub: locale() === 'en' ? 'Type brand name or URL to auto-generate docs' : 'Ketik brand/URL untuk buat 4 dokumen SOP otomatis',
+          label: locale() === 'en' ? 'AI Auto-Research KB' : 'Riset Otomatis Info Bisnis',
+          sub: locale() === 'en' ? 'Type brand name or URL to auto-generate docs' : 'Ketik brand atau URL untuk buat 4 dokumen SOP otomatis',
           iconName: 'sparkles',
         })
       : null,
@@ -241,26 +243,26 @@ export async function render({ isCurrent = () => true } = {}) {
     'div',
     { class: 'row', style: { gap: '8px', flexWrap: 'wrap', marginTop: '6px' } },
     badge(
-      locale() === 'en' ? `● ${fmtNumber(active)} Active Businesses` : `● ${fmtNumber(active)} Bisnis Aktif Melayani`,
+      locale() === 'en' ? `${fmtNumber(active)} Active Businesses` : `${fmtNumber(active)} Bisnis Aktif Melayani`,
       'success',
       true,
     ),
     activeNumbers.length
-      ? badge(
-          locale() === 'en'
-            ? `📱 Connected: ${activeNumbers.join(' · ')}`
-            : `📱 Nomor Siap: ${activeNumbers.join(' · ')}`,
-          'brand',
-          true,
+      ? h(
+          'span',
+          { class: 'badge badge--brand badge--pill row', style: { gap: '6px' } },
+          icon('whatsapp', 13),
+          h('span', { text: `WhatsApp: ${activeNumbers.join(' · ')}` }),
         )
       : badge(
           locale() === 'en' ? 'No WhatsApp connected yet' : 'Belum ada nomor WhatsApp tersambung',
           'danger',
         ),
-    badge(
-      locale() === 'en' ? '⚡ AI Response: < 2s' : '⚡ Respon AI: < 2 Detik',
-      'neutral',
-      true,
+    h(
+      'span',
+      { class: 'badge badge--neutral badge--pill row', style: { gap: '6px' } },
+      icon('zap', 13),
+      h('span', { text: locale() === 'en' ? 'AI Response: < 2s' : 'Respon AI: < 2 Detik' }),
     ),
   );
 

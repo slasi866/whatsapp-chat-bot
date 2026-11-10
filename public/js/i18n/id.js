@@ -93,7 +93,7 @@ export default {
   'overview.no_company': 'Belum ada bisnis',
   'overview.no_company_msg': 'Tambahkan bisnis atau toko pertama untuk mulai menggunakan bot WhatsApp.',
   'overview.company_list': 'Daftar Bisnis & Toko',
-  'overview.see_all': 'Lihat semua →',
+  'overview.see_all': 'Lihat semua',
   'overview.connected': 'tersambung',
   'overview.not_connected_badge': 'belum tersambung',
   'overview.ai_warning': 'API key AI belum diisi — bot belum bisa membalas pesan. Silakan atur di menu Pengaturan.',
