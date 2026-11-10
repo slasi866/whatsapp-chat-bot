@@ -35,17 +35,17 @@ const THEME_OPTIONS = [
 ];
 
 function langSwitch() {
-  const node = h('div', { class: 'theme-switch', role: 'group', 'aria-label': 'Pilihan Bahasa / Language' });
+  const node = h('div', { class: 'theme-switch lang-switch', role: 'group', 'aria-label': 'Pilihan Bahasa / Language' });
   const btnId = h(
     'button',
     {
       type: 'button',
       title: 'Bahasa Indonesia',
       'aria-label': 'Bahasa Indonesia',
-      style: { fontWeight: '700', fontSize: '11px', padding: '0 8px', letterSpacing: '0.04em' },
+      style: { fontWeight: '700', fontSize: '11px', padding: '0 10px', letterSpacing: '0.04em', display: 'inline-flex', alignItems: 'center', gap: '4px' },
       onClick: () => switchLocale('id'),
     },
-    'ID',
+    '🇮🇩 ID',
   );
   const btnEn = h(
     'button',
@@ -53,10 +53,10 @@ function langSwitch() {
       type: 'button',
       title: 'English',
       'aria-label': 'English',
-      style: { fontWeight: '700', fontSize: '11px', padding: '0 8px', letterSpacing: '0.04em' },
+      style: { fontWeight: '700', fontSize: '11px', padding: '0 10px', letterSpacing: '0.04em', display: 'inline-flex', alignItems: 'center', gap: '4px' },
       onClick: () => switchLocale('en'),
     },
-    'EN',
+    '🇬🇧 EN',
   );
   const paint = (l) => {
     btnId.setAttribute('aria-pressed', String(l === 'id'));
@@ -175,10 +175,10 @@ export function buildShell({ onLogout }) {
       h(
         'div',
         { class: 'row rail-hide', style: { gap: '8px' } },
-        badge(isAdmin() ? 'Admin platform' : 'Tenant', isAdmin() ? 'brand' : null, true),
+        badge(isAdmin() ? (locale() === 'en' ? 'Super Admin' : 'Admin Platform') : t('nav.company'), isAdmin() ? 'brand' : null, true),
       ),
       button({
-        label: 'Keluar',
+        label: t('nav.logout'),
         iconName: 'logout',
         variant: 'ghost',
         block: true,
@@ -190,7 +190,7 @@ export function buildShell({ onLogout }) {
   const menuButton = button({
     iconName: 'menu',
     variant: 'ghost',
-    title: 'Buka navigasi',
+    title: t('common.actions'),
     onClick: () => {
       if (sidebar.classList.contains('open')) {
         closeDrawer();
@@ -208,11 +208,11 @@ export function buildShell({ onLogout }) {
     {
       class: 'palette-trigger',
       type: 'button',
-      title: 'Perintah cepat (Ctrl K)',
+      title: 'Quick Search (Ctrl K)',
       onClick: () => showPalette(),
     },
     icon('search', 15),
-    h('span', { class: 'label', text: 'Cari atau lompat...' }),
+    h('span', { class: 'label', text: t('common.search') + '...' }),
     h('span', { class: 'kbd', text: 'Ctrl K' }),
   );
 

@@ -17,8 +17,18 @@
 
     <script>
       try {
-        var mode = localStorage.getItem('sapa.theme');
-        document.documentElement.dataset.theme = (mode === 'dark') ? 'dark' : 'light';
+        var mode = localStorage.getItem('pesat.theme');
+        if (!mode || mode === 'system') {
+          mode = 'light';
+          localStorage.setItem('pesat.theme', 'light');
+          localStorage.setItem('sapa.theme', 'light');
+        }
+        if (localStorage.getItem('sapa.theme') === 'dark' && !localStorage.getItem('pesat.theme_explicit_dark')) {
+          mode = 'light';
+          localStorage.setItem('pesat.theme', 'light');
+          localStorage.setItem('sapa.theme', 'light');
+        }
+        document.documentElement.dataset.theme = mode === 'dark' ? 'dark' : 'light';
       } catch (error) {
         document.documentElement.dataset.theme = 'light';
       }

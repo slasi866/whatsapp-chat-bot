@@ -8,14 +8,20 @@
  * flashes the wrong palette.
  */
 
-const STORAGE_KEY = 'sapa.theme';
+const STORAGE_KEY = 'pesat.theme';
+const LEGACY_KEY = 'sapa.theme';
 const MODES = ['light', 'dark'];
 
 const listeners = new Set();
 
 export function readTheme() {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    if (localStorage.getItem(LEGACY_KEY) === 'dark' && !localStorage.getItem('pesat.theme_explicit_dark')) {
+      localStorage.setItem(STORAGE_KEY, 'light');
+      localStorage.setItem(LEGACY_KEY, 'light');
+      return 'light';
+    }
+    const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
     return stored === 'dark' ? 'dark' : 'light';
   } catch {
     return 'light';
@@ -33,6 +39,12 @@ export function applyTheme(mode) {
 
   try {
     localStorage.setItem(STORAGE_KEY, next);
+    localStorage.setItem(LEGACY_KEY, next);
+    if (next === 'dark') {
+      localStorage.setItem('pesat.theme_explicit_dark', '1');
+    } else {
+      localStorage.removeItem('pesat.theme_explicit_dark');
+    }
   } catch {
     /* The session continues, the choice just is not remembered. */
   }

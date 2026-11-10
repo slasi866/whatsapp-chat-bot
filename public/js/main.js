@@ -211,7 +211,17 @@ async function handleRoute() {
 initTheme();
 startRouter(handleRoute);
 onLocaleChange(() => {
-  if (store.key && shell) handleRoute();
+  if (store.key && shell) {
+    shell.destroy();
+    shell = buildShell({
+      onLogout: () => {
+        resetSession();
+        showLogin();
+      },
+    });
+    mount(root, shell.node);
+    handleRoute();
+  }
 });
 
 /**

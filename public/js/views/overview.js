@@ -7,31 +7,27 @@ import { badge, card, cardBody, cardHead, notice, quickAction, statTile } from '
 import { emptyState, skeletonCards } from '../components/feedback.js';
 import { tenantPath } from '../core/router.js';
 import { stagger } from '../core/motion.js';
+import { t } from '../core/i18n.js';
 
 /**
- * Platform overview — kept lean.
- *
- * The previous version showed five KPI tiles, four quick actions, beta
- * requests, billing, and a health card. With one tenant and zero connected
- * numbers that was a wall of zeroes. This version shows the three numbers
- * that matter right now and the two things the owner actually needs to do.
+ * Platform overview — clean, responsive, and fully multilingual (ID / EN).
  */
 
 export function skeleton() {
   return h(
     'div',
     {},
-    pageHead('Ringkasan', 'Memuat...', [], 'Platform'),
+    pageHead(t('overview.title'), t('common.loading'), [], t('nav.platform')),
     skeletonCards(3),
   );
 }
 
 function greeting() {
   const hour = new Date().getHours();
-  if (hour < 11) return 'Selamat pagi';
-  if (hour < 15) return 'Selamat siang';
-  if (hour < 19) return 'Selamat sore';
-  return 'Selamat malam';
+  if (hour < 11) return t('overview.greeting_morning');
+  if (hour < 15) return t('overview.greeting_afternoon');
+  if (hour < 19) return t('overview.greeting_evening');
+  return t('overview.greeting_night');
 }
 
 function tenantTile(tenant, deviceInfo) {
@@ -65,13 +61,13 @@ function tenantTile(tenant, deviceInfo) {
       h(
         'div',
         { class: 'tile-metric' },
-        h('div', { class: 'k', text: 'Kuota/bulan' }),
+        h('div', { class: 'k', text: t('overview.quota_month') }),
         h('div', { class: 'v', text: fmtNumber(tenant.monthly_quota) }),
       ),
       h(
         'div',
         { class: 'tile-metric' },
-        h('div', { class: 'k', text: connected && phoneNumber ? 'Nomor WA' : 'Dibuat' }),
+        h('div', { class: 'k', text: connected && phoneNumber ? t('overview.wa_number') : t('overview.created') }),
         h('div', { class: 'v t-sm', text: connected && phoneNumber ? phoneNumber : fmtRelative(tenant.created_at) || '-' }),
       ),
     ),
@@ -80,7 +76,7 @@ function tenantTile(tenant, deviceInfo) {
       { class: 'tile-foot' },
       connected
         ? badge(channel === 'waha' ? 'WAHA' : 'Cloud API', 'success', true)
-        : badge('belum tersambung', 'danger'),
+        : badge(t('overview.not_connected_badge'), 'danger'),
       badge(tenant.status, tenant.status === 'active' ? 'success' : null),
     ),
   );
@@ -115,32 +111,32 @@ export async function render({ isCurrent = () => true } = {}) {
     'div',
     { class: 'grid cols stagger-lift' },
     statTile({
-      label: 'Total Bisnis',
+      label: t('overview.total_company'),
       value: fmtNumber(total),
       count: total,
       format: fmtNumber,
       iconName: 'building',
-      sub: `${fmtNumber(active)} bot aktif`,
+      sub: t('overview.active_count', { count: fmtNumber(active) }),
     }),
     statTile({
-      label: 'Nomor WhatsApp',
+      label: t('overview.wa_numbers'),
       value: `${fmtNumber(connected)} / ${fmtNumber(total)}`,
       iconName: 'inbox',
       sub: connected === total && total > 0
-        ? 'Semua nomor sudah tersambung'
-        : `${fmtNumber(total - connected)} belum tersambung`,
+        ? t('overview.all_connected')
+        : t('overview.not_connected', { count: fmtNumber(total - connected) }),
       meter: {
         percent: total ? (connected / total) * 100 : 0,
         state: total && connected < total ? 'warn' : 'ok',
       },
     }),
     statTile({
-      label: 'Model AI Bot',
+      label: t('overview.ai_model'),
       value: platform?.model || 'pesat-flash',
       iconName: 'sparkles',
       sub: platform?.key_set
-        ? `${platform.provider} · siap melayani`
-        : 'PesatRouter · Siap digunakan',
+        ? `${platform.provider} · ${t('overview.ready')}`
+        : `PesatRouter · ${t('overview.ready')}`,
     }),
   );
 
@@ -149,14 +145,16 @@ export async function render({ isCurrent = () => true } = {}) {
     { class: 'grid cards stagger-lift' },
     quickAction({
       href: '#/devices',
-      label: 'Hubungkan Nomor WhatsApp',
-      sub: connected < total ? `${total - connected} bisnis belum terhubung` : 'Semua nomor WhatsApp sudah terhubung',
+      label: t('overview.connect_wa'),
+      sub: connected < total
+        ? t('overview.company_not_connected', { count: fmtNumber(total - connected) })
+        : t('overview.all_connected'),
       iconName: 'inbox',
     }),
     quickAction({
       href: '#/tenants/new',
-      label: 'Tambah Bisnis Baru',
-      sub: 'Daftarkan toko atau brand baru untuk mengaktifkan bot WhatsApp-nya',
+      label: t('overview.add_company'),
+      sub: t('overview.add_company_sub'),
       iconName: 'plus',
     }),
   );
@@ -167,16 +165,24 @@ export async function render({ isCurrent = () => true } = {}) {
         cardBody(
           emptyState({
             iconName: 'building',
-            title: 'Belum ada bisnis',
-            message: 'Tambahkan bisnis atau toko pertama Anda untuk mulai mengaktifkan bot WhatsApp.',
+            title: t('overview.no_company'),
+            message: t('overview.no_company_msg'),
           }),
         ),
       );
 
-  const uniqueNumbers = [...new Set([...numberByTenant.values()].map((d) => `+${d.number}`))];
+  const uniqueNumberDetails = [...new Set(
+    tenants
+      .map((t) => {
+        const d = numberByTenant.get(t.id);
+        return d?.number ? `+${d.number} (${t.name})` : null;
+      })
+      .filter(Boolean),
+  )];
+
   const subtitle = connected > 0
-    ? `${fmtNumber(total)} bisnis terdaftar · ${fmtNumber(connected)} nomor aktif ${uniqueNumbers.length ? `(${uniqueNumbers.join(', ')})` : ''}`
-    : `${fmtNumber(total)} bisnis terdaftar · Belum ada nomor WhatsApp tersambung`;
+    ? t('overview.subtitle_detail', { total: fmtNumber(total), numbers: uniqueNumberDetails.join(', ') })
+    : t('overview.subtitle', { total: fmtNumber(total), connected: 0 });
 
   const node = h(
     'div',
@@ -185,27 +191,27 @@ export async function render({ isCurrent = () => true } = {}) {
       `${greeting()}`,
       subtitle,
       [],
-      'Platform',
+      t('nav.platform'),
     ),
     platform && !platform.key_set
       ? h(
           'div',
           { style: { marginBottom: '16px' } },
           notice(
-            'API key AI belum diisi — bot belum bisa membalas pesan. Silakan atur di menu Pengaturan.',
+            t('overview.ai_warning'),
             'danger',
           ),
         )
       : null,
     kpis,
-    h('div', { class: 'section-title' }, h('h2', { text: 'Aksi' })),
+    h('div', { class: 'section-title' }, h('h2', { text: t('common.actions') })),
     actions,
     tenants.length ? h(
       'div',
       { class: 'section-title' },
-      h('h2', { text: 'Daftar Bisnis & Toko' }),
+      h('h2', { text: t('overview.company_list') }),
       total > 6
-        ? h('a', { class: 'btn btn--sm', href: '#/tenants' }, h('span', { class: 'btn-label', text: `Lihat semua (${fmtNumber(total)})` }))
+        ? h('a', { class: 'btn btn--sm', href: '#/tenants' }, h('span', { class: 'btn-label', text: `${t('overview.see_all')} (${fmtNumber(total)})` }))
         : null,
     ) : null,
     tenantGrid,
