@@ -263,7 +263,14 @@ export async function getOverviewChunks(
     `SELECT c.id, c.text, d.title
      FROM chunks c JOIN documents d ON d.id = c.document_id
      WHERE c.tenant_id = ? AND c.active = 1 AND d.status = 'ready'
-     ORDER BY d.created_at ASC, c.ordinal ASC LIMIT ?`,
+     ORDER BY
+       CASE
+         WHEN lower(d.title) LIKE '%profil%' OR lower(d.title) LIKE '%tentang%' OR lower(d.title) LIKE '%identitas%' THEN 0
+         WHEN lower(d.title) LIKE '%produk%' OR lower(d.title) LIKE '%fitur%' OR lower(d.title) LIKE '%layanan%' THEN 1
+         WHEN lower(d.title) LIKE '%harga%' OR lower(d.title) LIKE '%paket%' OR lower(d.title) LIKE '%biaya%' THEN 2
+         ELSE 3
+       END,
+       d.created_at ASC, c.ordinal ASC LIMIT ?`,
   )
     .bind(tenantId, limit)
     .all<{ id: string; text: string; title: string }>();

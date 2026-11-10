@@ -169,11 +169,20 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
     }
     if (advisor) return await handleAdvisor(env, tenant, conversation, job);
     if (/^(halo|hai|hi|hello|helo|pagi|siang|sore|malam|sugeng[\s\w]*|ass?alamualaikum|p|permisi|ping)(\s+(min|kak|gan|sis|om|admin|tim|cs|pesat|bot|bos|mas|mba))?[!.\s?]*$/i.test(job.text.trim())) {
-      await reply(firstContact && tenant.greeting ? tenant.greeting : msg('greeting')); return 'done';
+      if (firstContact && tenant.greeting) {
+        await reply(tenant.greeting);
+        return 'done';
+      }
     }
     try {
       const text = await generateReply(env, tenant, conversation, job);
-      if (text) await reply(firstContact && tenant.greeting ? `${tenant.greeting}\n\n${text}` : text);
+      if (text) {
+        const needsGreeting = firstContact && tenant.greeting &&
+          !text.toLowerCase().startsWith('halo') &&
+          !text.toLowerCase().startsWith('hai') &&
+          !text.toLowerCase().startsWith('selamat');
+        await reply(needsGreeting ? `${tenant.greeting}\n\n${text}` : text);
+      }
     } catch (error) {
       outcome = 'failed';
       await recordEvent(env, tenant.id, 'provider_failed', errorText(error), conversation.id, job.waMessageId);
@@ -188,20 +197,51 @@ export async function handleInbound(env: Env, job: InboundJob): Promise<'done' |
   }
 }
 
+function isBroadOrGreeting(text: string): boolean {
+  const t = text.trim().toLowerCase();
+  return (
+    /^(halo|hai|hi|pagi|siang|sore|malam|assalamu|permisi|info|tanya|tertarik|mau tanya|info dong|price list|pricelist|paket|bisa bantu)\b/i.test(t) ||
+    t.includes('tertarik') ||
+    t.includes('apa itu') ||
+    t.includes('tentang') ||
+    t.includes('jelaskan') ||
+    t.includes('rekomendasi') ||
+    t.split(/\s+/).length <= 4
+  );
+}
+
 async function generateReply(env: Env, tenant: Tenant, conversation: Conversation, job: InboundJob): Promise<string> {
   const history = await getRecentHistory(env, conversation.id);
-  let chunks = await retrieve(env, tenant.id, contextualQuery(job.text, history));
-  if (chunks.length === 0) {
+  const isBroad = isBroadOrGreeting(job.text);
+
+  let chunks: RetrievedChunk[] = [];
+  try {
+    chunks = await retrieve(env, tenant.id, contextualQuery(job.text, history));
+  } catch (err) {
+    console.error('Vector retrieve error:', err);
+  }
+
+  if (chunks.length === 0 || (isBroad && chunks.length < 2)) {
     const overview = await getOverviewChunks(env, tenant.id, 4);
     if (overview.length > 0) {
-      chunks = overview;
-    } else {
-      const pending = await env.DB.prepare("SELECT id FROM documents WHERE tenant_id = ? AND status IN ('pending','indexing') LIMIT 1")
-        .bind(tenant.id).first();
-      if (!tenant.persona && !tenant.greeting) {
-        return localMessage(tenant.language, pending ? 'indexing' : 'noReference');
+      const seen = new Set(chunks.map((c) => c.text));
+      for (const ov of overview) {
+        if (!seen.has(ov.text)) {
+          chunks.push(ov);
+          seen.add(ov.text);
+        }
       }
     }
+  }
+
+  if (tenant.persona && !chunks.some((c) => c.text === tenant.persona)) {
+    chunks.unshift({ text: tenant.persona, title: 'Profil Bisnis', score: 1.0 });
+  }
+
+  if (chunks.length === 0) {
+    const pending = await env.DB.prepare("SELECT id FROM documents WHERE tenant_id = ? AND status IN ('pending','indexing') LIMIT 1")
+      .bind(tenant.id).first();
+    return localMessage(tenant.language, pending ? 'indexing' : 'noReference');
   }
   const messages: ChatMessage[] = [
     { role: 'system', content: buildSystemMessage(tenant, chunks) },

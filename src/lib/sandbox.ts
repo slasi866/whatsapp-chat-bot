@@ -1,7 +1,7 @@
 import type { Env, Tenant } from '../types';
 import { type ChatMessage, complete, parseToolArguments } from './llm';
 import { buildSystemMessage } from './prompt';
-import { retrieve } from './rag';
+import { getOverviewChunks, retrieve } from './rag';
 import { checkGrounding } from './guardrail';
 import { localMessage } from './locale';
 import { resolveLlmConfig } from './tenants';
@@ -58,7 +58,15 @@ export async function simulateReply(
   const started = Date.now();
   const trimmed = history.slice(-MAX_TURNS);
 
-  const chunks = await retrieve(env, tenant.id, text);
+  let chunks = await retrieve(env, tenant.id, text);
+  if (chunks.length === 0) {
+    const overview = await getOverviewChunks(env, tenant.id, 4);
+    if (overview.length > 0) chunks = overview;
+  }
+  if (tenant.persona && !chunks.some((c) => c.text === tenant.persona)) {
+    chunks.unshift({ text: tenant.persona, title: 'Profil Bisnis', score: 1.0 });
+  }
+
   const passages = chunks.map((chunk) => ({
     title: chunk.title,
     score: chunk.score,
