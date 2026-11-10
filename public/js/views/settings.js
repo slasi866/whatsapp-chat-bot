@@ -48,7 +48,7 @@ const CHANNELS = [
 
 const BOT_MODES = [
   { value: 'knowledge', label: 'Jawab pelanggan — berdasarkan info bisnis yang diisi' },
-  { value: 'advisor', label: 'Pesat Advisor — wawancara 5 pertanyaan + proposal' },
+  { value: 'advisor', label: 'Sapa Advisor — wawancara 5 pertanyaan + proposal' },
 ];
 
 const PLANS = [

@@ -30,11 +30,11 @@ function demoThread() {
     h(
       'div',
       { class: 'login-demo-head' },
-      h('span', { class: 'avatar avatar--sm', style: { background: '#00a884', color: '#fff', fontWeight: '700' }, text: 'P' }),
+      h('span', { class: 'avatar avatar--sm', style: { background: '#00a884', color: '#fff', fontWeight: '700' }, text: 'S' }),
       h(
         'span',
         { class: 'col', style: { gap: '1px' } },
-        h('span', { class: 'strong t-sm', style: { color: '#0f172a' }, text: 'Pesat AI Assistant' }),
+        h('span', { class: 'strong t-sm', style: { color: 'var(--c-text)' }, text: 'Sapa AI Assistant' }),
         h('span', { class: 't-xs', style: { color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' } },
           h('span', { style: { width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' } }),
           'Online · Membalas < 2 dtk',

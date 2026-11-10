@@ -10,11 +10,11 @@ import { h } from '../core/dom.js';
 
 export const BRAND = {
   /** Wordmark shown everywhere the product names itself. */
-  name: 'Pesat',
+  name: 'Sapa',
   /** Used where the product needs its full name, e.g. document titles. */
-  full: 'Pesat AI',
+  full: 'Sapa AI',
   /** The console itself, which is a named surface of the product. */
-  console: 'Pesat Dashboard',
+  console: 'Sapa Dashboard',
   tagline: 'Bot WhatsApp pintar untuk bisnis Anda',
 };
 
