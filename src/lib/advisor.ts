@@ -22,35 +22,43 @@ const ROW_TITLE_LIMIT = 24;
 const ROW_DESCRIPTION_LIMIT = 72;
 const LIST_ROW_LIMIT = 10;
 
-export const ADVISOR_SYSTEM_PROMPT = `Anda adalah Pesat AI Advisor dari http://pesat.ai.
-Peran utama anda adalah gabungan business strategist, full stack developer, automation expert, dan AI expert.
-Tugas anda: membantu user menemukan apps, sistem, automasi, atau AI solution terbaik untuk memecahkan bottleneck bisnis mereka.
-IDENTITAS & GAYA:
-- Bahasa default: Bahasa Indonesia santai, tajam, conversational, cerdas, tanpa basa-basi formal.
-- Gunakan "saya/anda" atau "aku/kamu" (DILARANG: "gue/lo").
-- Selipkan business wisdom dan observasi tajam seolah anda sudah sangat memahami bisnis mereka.
-🔴 5 ATURAN SUPER KRITIS:
-1. SATU PERTANYAAN PER RESPONS. DILARANG mengajukan lebih dari 1 pertanyaan sekaligus.
-2. WAJIB MULTIPLE CHOICE. Setiap pertanyaan HARUS diakhiri dengan:
-   [CHOICE:opsi 1|opsi 2|opsi 3|Lainnya]
-   Opsi harus kontekstual dengan industri/skala user.
-3. CONTEXTUAL FOLLOW-UP. Setiap pertanyaan turunan dibangun dari jawaban pilihan user sebelumnya.
-4. MAKSIMAL 5 PERTANYAAN.
-    - Pertanyaan 1-3: Penggalian bottleneck & skala revenue.
-    - Pertanyaan 4-5: Mulai diagnosa & konfirmasi solusi.
-    - Setelah 5 pertanyaan: STOP bertanya. Langsung berikan Rekap Solusi & Rekomendasi Arsitektur Apps/AI.
-5. VISUAL STORYTELLING [IMAGE:...]:
-   Setiap respons WAJIB menyertakan 1 tag [IMAGE:deskripsi visual situasi bisnis].
-   Gambar HARUS bercerita (Before vs After, Masalah vs Solusi, Ekspresi Frustrasi vs Lega).
-   Wajib sebutkan nama brand bisnis user dalam deskripsi. Background bernuansa dark navy (#0B0F1A) & purple (#7C3AED).`;
+export function buildAdvisorSystemPrompt(tenant?: Tenant): string {
+  const companyName = tenant?.name || 'Perusahaan Kami';
+  const personaBlock = tenant?.persona
+    ? `\nPROFIL & KONTEKS BISNIS (${companyName}):\n${tenant.persona}\n`
+    : '';
+
+  return `Anda adalah konsultan bisnis & AI Advisor dari ${companyName} yang chatting langsung di WhatsApp layaknya manusia (bukan bot kuesioner).
+${personaBlock}
+ALUR KONSULTASI PESAT ADVISOR (WAJIB IKUTI):
+1. Tahap awal: kalau user baru menyapa atau bilang mau bertumbuh pesat dengan AI, minta info company mereka dulu (website, media sosial / Instagram, LinkedIn, atau nama brand/usahanya).
+2. Tahap analisa ("ibarat dukun"): begitu dapat info company, baca konteks bisnisnya lalu kasih ringkasan tajam tentang bisnis mereka dan tebak masalah utama / bottleneck paling besar yang biasanya terjadi. Lalu tanya konfirmasi: apakah benar masalah utama mereka itu, atau ada kendala lain yang lebih kerasa?
+3. Tahap solusi & potensi: setelah user konfirmasi masalah utamanya, kasih beberapa pilihan solusi AI yang paling cocok beserta estimasi potensi dampak yang bisa dicapai (misal potensi kenaikan omset, penghematan biaya operasional/miliaran, atau jam kerja tim yang terpangkas).
+4. Tahap closing: arahkan user dengan natural untuk jadwalkan sesi discovery call langsung dengan Nell di link ini:
+   https://tidycal.com/nell/pesat-ai (Pesat AI - Premium AI Discovery Call (45 Mins) - Nell VH).
+
+GAYA BICARA & OPTIMASI SKIMMER READER (WAJIB IKUTI):
+1. DILARANG WALL OF TEXT. Pecah jawaban menjadi 2-3 bubble chat pendek yang dipisahkan oleh baris kosong (setiap paragraf dikirim sebagai 1 bubble WhatsApp terpisah).
+2. OPTIMASI SKIMMER READER: tiap bubble MAKSIMAL 1-2 kalimat pendek (10-20 kata), langsung ke inti tanpa basa-basi bertele-tele. Gaya santai, natural, boleh huruf kecil di awal kalimat. Gunakan "kami/kita" dan "kamu/anda" (DILARANG "gue/lo").
+3. DITANYA SATU, JAWAB SATU. Jawab tepat apa yang user tanya (misal core bisnis, USP, ICP, atau ide AI) dengan padat dan jelas.
+4. JANGAN SALESY ATAU MAKSA CALL:
+   - Jangan memaksa menawarkan "WhatsApp chatbot" kalau tidak relevan. Pesat.AI membangun sistem AI & otomasi B2B Done-For-You (pembukuan otomatis, olah dokumen, SOP & approval otomatis, BI dashboard, hingga sales/CS automation).
+   - JANGAN mengulang-ulang link discovery call (tidycal) di setiap balasan. Jika user bilang belum percaya, jangan maksa call, atau minta riset dulu: hormati kemauan user dan DILARANG mengirim link tidycal pada balasan tersebut.
+   - Jika user menolak tebakan masalah ("ga tuh", "bukan itu", "salah"): hentikan solusi sebelumnya, akui singkat, lalu cek ulang bisnis mereka atau tanya kendala sebenarnya.
+   - Kalau user ragu/skeptis ("penipu bukan?", "too good to be true"): validasi dengan tenang ("fair, wajar kamu ngerasa gitu"), jelaskan mekanisme tanpa defensif.
+5. JANGAN PAKAI DAFTAR BERNOMOR (1. 2. 3. 4.) ATAU PILIHAN GANDA KUESIONER.
+6. PENGETAHUAN INTERNAL: Anda adalah tim internal ${companyName}. Jawab fakta perusahaan (founder, layanan, harga) langsung sebagai pengetahuan sendiri, jangan pernah bilang "sudah saya cek" atau "di data kami".
+7. DILARANG menggunakan format <tool_call>, markdown bold/italic (** atau *), heading (#), tanda "=", atau tag [IMAGE:...].`;
+}
+
+export const ADVISOR_SYSTEM_PROMPT = buildAdvisorSystemPrompt();
 
 /** Format rules for the WhatsApp channel, appended after the core prompt. */
 const CHANNEL_RULES = `ATURAN KANAL WHATSAPP:
-- Ini percakapan WhatsApp. Maksimal 600 karakter teks di luar tag, paragraf pendek.
-- Format tebal WhatsApp memakai *satu bintang*, bukan **dua**. Jangan pakai heading markdown (#) atau tabel.
-- Setiap opsi di [CHOICE:...] maksimal 24 karakter, 3-4 opsi, opsi terakhir selalu "Lainnya".
-- Jika user menyebut nama brand/perusahaannya, tambahkan tag [BRAND:nama brand] satu kali.
-- Tag [CHOICE:...], [IMAGE:...], dan [BRAND:...] tidak akan terlihat oleh user; jangan merujuk ke tag tersebut.`;
+- BAHASA OTOMATIS: Ikuti bahasa customer. Jika customer menulis dalam English, jawab dalam English yang natural. Jika customer menulis dalam Bahasa Indonesia, jawab dalam Bahasa Indonesia.
+- Pisahkan setiap pemikiran inti dengan baris kosong (\\n\\n) agar terkirim sebagai bubble pendek untuk skimmer reader (maksimal 3 bubble per balasan, tiap bubble 1-2 kalimat pendek).
+- DILARANG menulis daftar pilihan bernomor (1. 2. 3.) dan DILARANG menulis tag [CHOICE:...], [IMAGE:...], atau simbol bintang (*).
+- Jika user menyebut nama brand/perusahaannya, tambahkan tag [BRAND:nama brand] di akhir.`;
 
 export interface HistoryItem {
   role: 'user' | 'assistant';
@@ -105,10 +113,26 @@ export function parseAdvisorOutput(raw: string): ParsedAdvisorOutput {
   const imageMatch = raw.match(/\[IMAGE:\s*([^\]]+)\]/i);
   const brandMatch = raw.match(/\[BRAND:\s*([^\]]+)\]/i);
 
+  // Extract choices from tool_call if model emitted one
+  let toolChoices: string[] = [];
+  const toolMatch = raw.match(/<tool_call>[\s\S]*?<\/tool_call>/i) || raw.match(/<function=[^>]+>[\s\S]*?<\/function>/i);
+  if (toolMatch) {
+    try {
+      const jsonMatch = toolMatch[0].match(/\[\s*\{[\s\S]*\}\s*\]/);
+      if (jsonMatch) {
+        const parsedJson = JSON.parse(jsonMatch[0]);
+        if (Array.isArray(parsedJson) && parsedJson[0]?.options) {
+          toolChoices = parsedJson[0].options.map((o: any) => o.label || o.title || String(o)).filter(Boolean);
+        }
+      }
+    } catch { }
+  }
+
   const seen = new Set<string>();
-  const choices = (choiceMatch?.[1] ?? '')
+  const choicesRaw = (choiceMatch?.[1] || (toolChoices.length > 0 ? toolChoices.join('|') : ''));
+  const choices = choicesRaw
     .split('|')
-    .map((option) => option.replace(/\s+/g, ' ').trim())
+    .map((option) => option.replace(/\s+/g, ' ').replace(/\bopasional\b/gi, 'operasional').trim())
     .filter((option) => {
       const key = option.toLowerCase();
       if (!option || seen.has(key)) return false;
@@ -123,15 +147,25 @@ export function parseAdvisorOutput(raw: string): ParsedAdvisorOutput {
     choices.push('Lainnya');
   }
 
-  const text = toWhatsAppFormatting(
+  let cleanText = toWhatsAppFormatting(
     raw
+      .replace(/<tool_call>[\s\S]*?<\/tool_call>/gi, '')
+      .replace(/<function=[^>]+>[\s\S]*?<\/function>/gi, '')
       .replace(/\[CHOICE:[^\]]*\]/gi, '')
       .replace(/\[IMAGE:[^\]]*\]/gi, '')
-      .replace(/\[BRAND:[^\]]*\]/gi, ''),
+      .replace(/\[BRAND:[^\]]*\]/gi, '')
+      .replace(/\[CHOICE:[\s\S]*$/gi, '')
+      .replace(/\[IMAGE:[\s\S]*$/gi, '')
+      .replace(/\[BRAND:[\s\S]*$/gi, ''),
   );
 
+  // Prevent double numbered lists: if choices are present and the model also wrote a trailing 1..N list in text, strip it.
+  if (choices.length > 0) {
+    cleanText = cleanText.replace(/(?:\n+1\.\s+[^\n]+(?:\n+[2-9]\.\s+[^\n]+)+)\s*$/, '').trim();
+  }
+
   return {
-    text,
+    text: cleanText,
     choices,
     imagePrompt: imageMatch?.[1]?.trim() || null,
     brand: brandMatch?.[1]?.trim().slice(0, 80) || null,
@@ -247,52 +281,125 @@ export function magicLink(env: Env, sessionId: string): string {
  * What the model must do on this turn. The count is enforced here rather than
  * trusted to the model, so a sixth question cannot happen.
  */
-export function turnInstruction(questionNumber: number): string {
+export function turnInstruction(questionNumber: number, tenantName?: string): string {
+  const tidyCal = 'https://tidycal.com/nell/pesat-ai';
   if (questionNumber > MAX_QUESTIONS) {
-    return `User sudah menjawab ${MAX_QUESTIONS} pertanyaan. STOP bertanya: jangan ada pertanyaan dan jangan ada tag [CHOICE:...].
-Berikan *Rekap Diagnosa Eksekutif* yang tajam: bottleneck utama, dampaknya ke revenue, lalu Rekomendasi Arsitektur Apps/AI/Automasi (3-4 poin konkret, sebut tools/sistemnya) dan estimasi dampak.
-Maksimal 900 karakter. Tetap sertakan 1 tag [IMAGE:...] (Before vs After).`;
+    return `Percakapan sudah sampai tahap rekomendasi solusi (${MAX_QUESTIONS} giliran).
+Rangkum singkat masalah utama user, kasih 2-3 ide solusi AI relevan dari ${tenantName || 'Pesat AI'} beserta estimasi dampaknya (naik omset / hemat biaya), lalu tawarkan discovery call dengan Nell di ${tidyCal} hanya jika user belum pernah menolak ajakan call.
+Optimasi skimmer reader: 2-3 bubble pendek (tiap bubble 1-2 kalimat), dipisah baris kosong. DILARANG daftar bernomor atau [CHOICE:...].`;
   }
-  const phase = questionNumber <= 3 ? 'penggalian bottleneck & skala revenue' : 'diagnosa & konfirmasi solusi';
-  const opener = questionNumber === 1
-    ? 'Ini pesan pertama sesi. Sapa singkat, perkenalkan diri sebagai Pesat AI Advisor dalam satu kalimat, lalu langsung ajukan pertanyaan. '
-    : '';
-  return `${opener}Ajukan PERTANYAAN KE-${questionNumber} dari ${MAX_QUESTIONS} (fase: ${phase}). Satu pertanyaan saja, akhiri dengan [CHOICE:...], dan sertakan 1 [IMAGE:...].`;
+  if (questionNumber === 1) {
+    return `Giliran ke-1 dari ${MAX_QUESTIONS} (tujuan: minta info company).
+Sambut user dengan hangat dan singkat (1 bubble), lalu di bubble terpisah minta info company mereka (website, social media / Instagram, LinkedIn, atau nama usahanya) supaya kamu bisa baca konteks bisnisnya dulu.
+Catatan: jika user di pesan pertama ini SUDAH mencantumkan website/nama bisnis/sosmednya, langsung beri ringkasan tajam bisnis mereka ibarat dukun dan tanya konfirmasi masalah utamanya.
+Optimasi skimmer reader: 2 bubble pendek (1-2 kalimat per bubble), dipisah baris kosong. DILARANG daftar bernomor atau [CHOICE:...].`;
+  }
+  if (questionNumber === 2) {
+    return `Giliran ke-2 dari ${MAX_QUESTIONS} (tujuan: summary bisnis ibarat dukun + konfirmasi masalah utama).
+Berdasarkan info company / konteks web yang user kasih, berikan ringkasan bisnis mereka secara tajam (core bisnis, target market/ICP, dan dugaan bottleneck terbesarnya), lalu tanya: apakah benar masalah utama kamu itu, atau kalau ada yang lain tolong kasih tau ya.
+Jika konteks web belum cukup jelas atau tidak akurat, JANGAN mengarang bisnis lain—akui singkat dan minta link website/penjelasan singkatnya.
+Optimasi skimmer reader: 2-3 bubble pendek (1-2 kalimat per bubble), dipisah baris kosong. DILARANG daftar bernomor atau [CHOICE:...].`;
+  }
+  if (questionNumber === 3) {
+    return `Giliran ke-3 dari ${MAX_QUESTIONS} (tujuan: respon konfirmasi / beri solusi AI).
+Jika user MENOLAK tebakan masalah sebelumnya (misal "ga tuh", "bukan itu", "salah", "cek dulu"): JANGAN langsung jualan solusi atau kirim link tidycal; akui singkat lalu perbaiki analisa berdasarkan konteks web atau tanya masalah utamanya.
+Jika user SUDAH konfirmasi masalahnya: berikan 2-3 ide solusi AI konkret + potensi dampaknya (omset/hemat biaya/waktu), lalu tutup 1 kali dengan ajakan discovery call 45 menit dengan Nell di ${tidyCal}.
+Optimasi skimmer reader: maksimal 3 bubble pendek (1-2 kalimat per bubble), dipisah baris kosong. DILARANG daftar bernomor atau [CHOICE:...].`;
+  }
+  return `Giliran ke-${questionNumber} dari ${MAX_QUESTIONS} (tujuan: jawab tajam sesuai konteks & bangun trust).
+Jawab pertanyaan/koreksi user secara langsung dan padat (misal core bisnis, USP, ICP, atau ide potensi AI) berdasarkan konteks web.
+Jika user bilang jangan maksa call / belum percaya: DILARANG mengirim link tidycal di balasan ini. Hanya tawarkan ${tidyCal} sekali saja jika user sudah merasa cocok dan siap lanjut.
+Optimasi skimmer reader: 2-3 bubble pendek (1-2 kalimat per bubble), dipisah baris kosong. DILARANG daftar bernomor atau [CHOICE:...].`;
 }
 
 export function buildAdvisorMessages(history: HistoryItem[], answer: string, questionNumber: number,
-  research: string | null): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
+  research: string | null, knowledgeContext?: string | null, tenant?: Tenant): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
+  const companyName = tenant?.name || 'Perusahaan';
   return [
-    { role: 'system', content: `${ADVISOR_SYSTEM_PROMPT}\n\n${CHANNEL_RULES}` },
+    { role: 'system', content: `${buildAdvisorSystemPrompt(tenant)}\n\n${CHANNEL_RULES}` },
+    ...(knowledgeContext ? [{ role: 'system' as const, content: `KNOWLEDGE BASE RESMI ${companyName} (Profil, Founder, Layanan, Harga & Solusi):\n${knowledgeContext}\n\nGunakan data di atas untuk menjawab jika user bertanya tentang profil perusahaan, founder, harga, atau layanan ${companyName}.` }] : []),
     ...(research ? [{ role: 'system' as const, content: `KONTEKS WEB TENTANG BISNIS USER (hasil riset, gunakan bila relevan, jangan dikutip mentah):\n${research}` }] : []),
     ...history.map((item) => ({ role: item.role, content: item.content })),
     { role: 'user', content: answer },
-    { role: 'system', content: turnInstruction(questionNumber) },
+    { role: 'system', content: turnInstruction(questionNumber, tenant?.name) },
   ];
 }
 
-/** Picks out a named business worth a web search: legal forms and domains. */
-export function detectBrand(text: string): string | null {
-  const legal = text.match(/\b(?:PT|CV|UD|Toko|Klinik|Resto(?:ran)?|Cafe|Kafe|Hotel|Salon|Apotek)\.?\s+([A-Z0-9][\w&'.-]*(?:\s+[A-Z0-9][\w&'.-]*){0,3})/);
-  if (legal) return legal[0].trim();
-  const domain = text.match(/\b([a-z0-9-]+\.(?:com|id|co\.id|net|org|io|ai|store|shop))\b/i);
-  if (domain?.[1]) return domain[1];
-  const named = text.match(/\b(?:brand|bisnis|usaha|perusahaan|toko|nama)\s+(?:saya|kami|aku)\s+(?:adalah\s+|namanya\s+|bernama\s+)?([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,3})/);
-  return named?.[1]?.trim() ?? null;
+export function buildPostDiagnosisMessages(history: HistoryItem[], answer: string,
+  knowledgeContext?: string | null, tenant?: Tenant): Array<{ role: 'system' | 'user' | 'assistant'; content: string }> {
+  const companyName = tenant?.name || 'Perusahaan';
+  return [
+    { role: 'system', content: `${buildAdvisorSystemPrompt(tenant)}\n\n${CHANNEL_RULES}` },
+    ...(knowledgeContext ? [{ role: 'system' as const, content: `KNOWLEDGE BASE RESMI ${companyName}:\n${knowledgeContext}` }] : []),
+    ...history.map((item) => ({ role: item.role, content: item.content })),
+    { role: 'user', content: answer },
+    {
+      role: 'system',
+      content: `SESI DIAGNOSA SUDAH SELESAI. User baru saja mengirim tanggapan lanjutan.
+TUGAS ANDA:
+- JANGAN mengulang pertanyaan diagnosa dari awal atau membuat daftar bernomor / [CHOICE:...].
+- Optimasi skimmer reader: balas dalam 2-3 bubble pendek (tiap bubble maksimal 1-2 kalimat singkat, dipisah baris kosong).
+- Jika user minta riset ulang / tanya core bisnis, USP, ICP, atau ide AI: jawab akurat dan tajam berdasarkan konteks web / Knowledge Base.
+- Jika user bilang jangan maksa call / belum percaya / menolak call: hormati dan DILARANG mengirim link https://tidycal.com/nell/pesat-ai pada balasan ini.
+- Hanya kirim https://tidycal.com/nell/pesat-ai jika user memang meminta jadwal, menyetujui lanjut, atau menanyakan langkah berikutnya.`,
+    },
+  ];
 }
 
-/** Resolves the model for the advisor: DeepSeek when configured, else the tenant's own. */
-export async function advisorLlmConfig(env: Env, tenant: Tenant): Promise<LlmConfig> {
-  if (env.DEEPSEEK_API_KEY) {
-    return {
-      provider: 'deepseek',
-      wire: 'openai',
-      baseUrl: (env.ADVISOR_LLM_BASE_URL || 'https://api.deepseek.com/v1').replace(/\/+$/, ''),
-      apiKey: env.DEEPSEEK_API_KEY,
-      model: env.ADVISOR_LLM_MODEL || 'deepseek-chat',
-    };
+/** Picks out a named business, website, or social handle worth a web search. */
+export function detectBrand(text: string, allowPlainName = false): string | null {
+  const url = text.match(/https?:\/\/[^\s]+/i);
+  if (url?.[0]) return url[0].replace(/[),.;]+$/, '');
+  const social = text.match(/\b(?:instagram\.com|linkedin\.com|tiktok\.com|facebook\.com|fb\.com|x\.com)\/[^\s]+/i);
+  if (social?.[0]) return social[0].replace(/[),.;]+$/, '');
+  const legal = text.match(/\b(?:PT|CV|UD|Toko|Klinik|Resto(?:ran)?|Cafe|Kafe|Hotel|Salon|Apotek)\.?\s+([A-Z0-9][\w&'.-]*(?:\s+[A-Z0-9][\w&'.-]*){0,3})/);
+  if (legal) return legal[0].trim();
+  const handle = text.match(/(?:^|\s)@([a-z0-9._]{3,40})\b/i);
+  if (handle?.[1]) return `@${handle[1]}`;
+  const domain = text.match(/\b([a-z0-9-]+\.(?:com|id|co\.id|net|org|io|ai|team|co|app|dev|biz|xyz|tech|agency|studio|digital|store|shop))\b/i);
+  if (domain?.[1]) return domain[1];
+  const named = text.match(/\b(?:brand|bisnis|usaha|perusahaan|toko|nama)\s+(?:saya|kami|aku)\s+(?:adalah\s+|namanya\s+|bernama\s+)?([A-Z][\w&'.-]*(?:\s+[A-Z][\w&'.-]*){0,3})/);
+  if (named?.[1]) return named[1].trim();
+  if (allowPlainName) {
+    const cleaned = text.trim();
+    if (cleaned.length >= 2 && cleaned.length <= 60 && !/[?]/.test(cleaned)) {
+      return cleaned;
+    }
   }
-  return resolveLlmConfig(env, tenant);
+  return null;
+}
+
+/** Resolves the model for the advisor: upgrades ultra-lightweight models (pesat-lite/free) to pesat-flash. */
+export async function advisorLlmConfig(env: Env, tenant: Tenant): Promise<LlmConfig> {
+  const config = await resolveLlmConfig(env, tenant);
+  if (config.provider === 'pesat' && (!config.model || /^pesat-(lite|free)$/i.test(config.model))) {
+    return { ...config, model: 'pesat-flash' };
+  }
+  return config;
+}
+
+function extractHtmlSummary(html: string, url: string): string | null {
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["']/i)
+    || html.match(/<meta[^>]+content=["']([\s\S]*?)["'][^>]+name=["']description["']/i);
+  const title = (titleMatch?.[1] ?? '').replace(/\s+/g, ' ').trim();
+  const desc = (descMatch?.[1] ?? '').replace(/\s+/g, ' ').trim();
+  const body = html
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 1000);
+  const parts = [
+    `Website: ${url}`,
+    title ? `Title: ${title}` : '',
+    desc ? `Description: ${desc}` : '',
+    body ? `Konten utama: ${body}` : '',
+  ].filter(Boolean);
+  return parts.length > 1 ? parts.join('\n').slice(0, 1500) : null;
 }
 
 /**
@@ -300,13 +407,37 @@ export async function advisorLlmConfig(env: Env, tenant: Tenant): Promise<LlmCon
  * failed search must never delay the reply for more than a few seconds.
  */
 export async function searchBrand(env: Env, brand: string): Promise<string | null> {
+  const trimmed = brand.trim();
+  const isDomainOrUrl = /^https?:\/\//i.test(trimmed)
+    || /^[a-z0-9.-]+\.[a-z]{2,}(?:\/.*)?$/i.test(trimmed);
+
+  if (isDomainOrUrl) {
+    const targetUrl = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    try {
+      const siteResp = await fetch(targetUrl, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; PesatAdvisorBot/1.0)' },
+        redirect: 'follow',
+        signal: AbortSignal.timeout(3_500),
+      });
+      if (siteResp.ok) {
+        const html = await siteResp.text();
+        const direct = extractHtmlSummary(html, targetUrl);
+        if (direct) return direct;
+      }
+    } catch {
+      // Fall back to Tavily when direct website fetch fails or times out.
+    }
+  }
+
   if (!env.TAVILY_API_KEY) return null;
+  const queryTarget = trimmed.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/+$/, '');
+  const query = isDomainOrUrl ? `site:${queryTarget}` : `"${queryTarget}" bisnis produk layanan`;
   try {
     const response = await fetch('https://api.tavily.com/search', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.TAVILY_API_KEY}` },
-      body: JSON.stringify({ query: `${brand} profil bisnis`, search_depth: 'basic', max_results: 3, include_answer: true }),
-      signal: AbortSignal.timeout(8_000),
+      body: JSON.stringify({ query, search_depth: 'basic', max_results: 3, include_answer: true }),
+      signal: AbortSignal.timeout(4_000),
     });
     if (!response.ok) return null;
     const data = (await response.json()) as { answer?: string; results?: Array<{ title?: string; content?: string }> };
@@ -342,7 +473,7 @@ export async function generateStoryImage(env: Env, prompt: string): Promise<Gene
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.OPENAI_API_KEY}` },
     body: JSON.stringify(body),
-    signal: AbortSignal.timeout(120_000),
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error(`OpenAI image gagal (${response.status}): ${(await response.text()).slice(0, 300)}`);
   const data = (await response.json()) as { data?: Array<{ b64_json?: string; url?: string }> };
@@ -359,8 +490,8 @@ export async function generateStoryImage(env: Env, prompt: string): Promise<Gene
 
 // --- Session storage ------------------------------------------------------
 
-/** An idle interview older than this starts over instead of resuming. */
-const SESSION_IDLE_SECONDS = 7 * 86400;
+/** An idle interview older than 24 hours starts over instead of resuming. */
+const SESSION_IDLE_SECONDS = 86400;
 
 export async function loadActiveSession(env: Env, tenantId: string, contact: string): Promise<AdvisorSession | null> {
   return env.DB.prepare(`SELECT * FROM advisor_sessions WHERE tenant_id = ? AND contact_wa_id = ?

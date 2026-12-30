@@ -73,6 +73,12 @@ function pageQuery({ limit, offset, q, before, kind } = {}, extra = '') {
 
 export const endpoints = {
   me: () => api.get('/me'),
+  loginEmail: (email, password) => api.post('/auth/login', { email, password }),
+  registerBusiness: (body) => api.post('/auth/register', body),
+  logout: () => api.post('/auth/logout', {}),
+  onboardingStart: (id, websiteUrl) => api.post(`/tenants/${id}/onboarding/start`, { website_url: websiteUrl }),
+  onboardingChat: (id, message, history = []) => api.post(`/tenants/${id}/onboarding/chat`, { message, history }),
+  onboardTenantFromUrl: (body) => api.post('/tenants/onboard-from-url', body),
 
   listProviders: () => api.get('/providers'),
   platformLlm: () => api.get('/platform/llm'),
@@ -111,6 +117,8 @@ export const endpoints = {
   getDocument: (id, documentId) => api.get(`/tenants/${id}/documents/${documentId}`),
   createDocument: (id, body) => api.post(`/tenants/${id}/documents`, body),
   autoResearchKnowledge: (id, body) => api.post(`/tenants/${id}/documents/auto-research`, body),
+  kbChat: (id, message, history = []) => api.post(`/tenants/${id}/kb-chat`, { message, history }),
+  hermesLearn: (id) => api.post(`/tenants/${id}/knowledge/hermes-learn`),
   deleteDocument: (id, documentId) => api.del(`/tenants/${id}/documents/${documentId}`),
   search: (id, query) => api.post(`/tenants/${id}/search`, { query }),
 

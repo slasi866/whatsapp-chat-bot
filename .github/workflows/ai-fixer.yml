@@ -1,0 +1,69 @@
+name: AI Fixer
+
+# Triggered by the app's Worker via the GitHub API:
+#   POST /repos/<owner>/<repo>/dispatches
+#   { "event_type": "ai-fixer", "client_payload": { ticket_id, type, title, description, page_url, feedback, attempt } }
+#
+# The runner (scripts/ai-fixer.mjs) asks the app's Worker for LLM completions
+# through POST {FIXER_API_URL}/api/fixer/llm — no LLM provider key lives here.
+#
+# Required repository secrets:
+#   FIXER_TOKEN            shared secret, same value as the Worker secret FIXER_TOKEN
+# Optional repository secrets (for the deploy step):
+#   CLOUDFLARE_API_TOKEN   if DEPLOY_CMD is `npx wrangler deploy`
+#   CLOUDFLARE_ACCOUNT_ID  if DEPLOY_CMD is `npx wrangler deploy`
+# GITHUB_TOKEN is provided by Actions automatically (permissions below).
+
+on:
+  repository_dispatch:
+    types: [ai-fixer]
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ai-fixer-${{ github.event.client_payload.ticket_id }}
+  cancel-in-progress: false
+
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run AI fixer
+        run: node scripts/ai-fixer.mjs
+        env:
+          # --- app endpoints ---
+          FIXER_API_URL: https://pesat-wa-bot.pesat-wa-bot.workers.dev
+          FIXER_TOKEN: ${{ secrets.FIXER_TOKEN }}
+
+          # --- git push + PR/dispatch token (default Actions token) ---
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+          # --- deploy credentials (only needed if DEPLOY_CMD uses wrangler) ---
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+          # --- ticket payload from the Worker ---
+          TICKET_ID: ${{ github.event.client_payload.ticket_id }}
+          TICKET_TYPE: ${{ github.event.client_payload.type }}
+          TICKET_TITLE: ${{ github.event.client_payload.title }}
+          TICKET_DESCRIPTION: ${{ github.event.client_payload.description }}
+          TICKET_PAGE_URL: ${{ github.event.client_payload.page_url }}
+          TICKET_FEEDBACK: ${{ github.event.client_payload.feedback }}
+          TICKET_ATTEMPT: ${{ github.event.client_payload.attempt }}

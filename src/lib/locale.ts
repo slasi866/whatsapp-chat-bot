@@ -1,16 +1,16 @@
 type MessageKey = 'fallback' | 'quota' | 'handover' | 'noReference' | 'clarify' | 'indexing' | 'greeting' | 'media' | 'rate' | 'money';
 const messages: Record<string, Record<MessageKey, string>> = {
   id: {
-    fallback: 'Maaf, balasan otomatis sedang bermasalah. Percakapan ini masuk antrean bantuan di inbox tim kami.',
-    quota: 'Balasan otomatis sedang tidak tersedia. Pesan Anda sudah tersimpan di inbox untuk ditinjau tim kami.',
-    handover: 'Percakapan Anda sudah masuk antrean bantuan di inbox tim kami. Waktu respons bergantung pada ketersediaan agent.',
+    fallback: 'Maaf atas ketidaknyamanannya, pesan Kakak sudah kami teruskan ke tim kami untuk dibantu lebih lanjut ya. 🙏',
+    quota: 'Pesan Anda sudah kami simpan. Tim kami akan segera meninjau dan membantu percakapan ini ya. 🙏',
+    handover: 'Baik Kak, percakapan ini sudah kami teruskan ke tim kami. Tim kami akan segera menghubungi Kakak langsung di chat ini (waktu respons bergantung pada ketersediaan agent ya). 🙏',
     noReference: 'Terima kasih atas pertanyaannya. Boleh sebutkan lebih detail nama produk atau info yang ingin Kakak ketahui? Atau ketik “agent” jika ingin dibantu langsung oleh tim kami.',
     clarify: 'Produk atau layanan mana yang Anda maksud? Sebutkan namanya agar saya tidak keliru.',
     indexing: 'Dokumen bisnis sedang diproses. Mohon coba lagi sebentar, atau ketik “agent” untuk bantuan manusia.',
     greeting: 'Halo! Ada yang bisa kami bantu seputar produk dan layanan kami?',
-    media: 'Lampiran Anda sudah dicatat. Mohon jelaskan kebutuhan Anda dalam teks; tim dapat meninjau percakapan ini di inbox.',
+    media: 'Lampiran Anda sudah dicatat. Mohon jelaskan kebutuhan Anda dalam teks; tim kami akan meninjau percakapan ini di inbox ya.',
     rate: 'Pesan Anda sudah tersimpan. Mohon tunggu sebentar sebelum meminta balasan otomatis berikutnya.',
-    money: 'Saya belum dapat memastikan informasi harga tersebut. Percakapan ini masuk antrean bantuan tim kami.',
+    money: 'Untuk detail harga atau penawaran khusus tersebut, percakapan ini sudah kami teruskan ke tim kami ya Kak. 🙏',
   },
   en: {
     fallback: 'Automatic replies are temporarily unavailable. This conversation is in our team’s support inbox.',

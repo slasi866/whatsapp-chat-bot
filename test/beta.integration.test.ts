@@ -502,10 +502,11 @@ describe('self-serve trial and billing records',()=>{
   await queueReply(env,waha,await reloadConversation(env,conv.id),'response','Halo juga',{jobId:'waha-1'});
   await dispatchJobOutbox(env,waha,'waha-1');
 
-  expect(calls.length).toBe(1);
-  expect(calls[0]!.url).toBe('https://waha.test/api/sendText');
-  expect(calls[0]!.key).toBe('server-key');
-  expect(calls[0]!.body).toMatchObject({session:'default',chatId:'628111111111@c.us',text:'Halo juga'});
+  const sent=calls.filter((call)=>!call.url.endsWith('/api/startTyping'));
+  expect(sent.length).toBe(1);
+  expect(sent[0]!.url).toBe('https://waha.test/api/sendText');
+  expect(sent[0]!.key).toBe('server-key');
+  expect(sent[0]!.body).toMatchObject({session:'default',chatId:'628111111111@c.us',text:'Halo juga'});
  });
  it('refuses to subscribe a webhook without a WhatsApp Business ID',async()=>{
   const response=await request(`/api/tenants/${tenant.id}/whatsapp/subscribe`,'POST');

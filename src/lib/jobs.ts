@@ -5,6 +5,8 @@ import { handleInbound } from '../handlers/message';
 import { dispatchOutbound, type Outbound } from './outbox';
 import { getTenantById } from './tenants';
 import { finalizeDocuments } from './rag';
+import { wahaConfig } from './waha';
+import { notifyPlatform } from './notify';
 
 /** The durable row is the outbox. Enqueue can fail without losing its payload. */
 export async function storeInboundJob(env: Env, job: InboundJob): Promise<boolean> {
@@ -29,7 +31,7 @@ export async function processInboundJob(env: Env, job: InboundJob): Promise<void
   const row = await env.DB.prepare(`UPDATE inbound_jobs SET status = 'processing', locked_until = ?,
     attempts = attempts + 1, updated_at = ? WHERE id = ?
     AND (status IN ('pending','enqueued') OR (status = 'processing' AND locked_until < ?)) RETURNING id`)
-    .bind(nowSeconds() + 300, nowSeconds(), job.waMessageId, nowSeconds()).first();
+    .bind(nowSeconds() + 45, nowSeconds(), job.waMessageId, nowSeconds()).first();
   if (!row) return;
   try {
     const outcome = await handleInbound(env, job);
@@ -54,7 +56,7 @@ export async function recoverJobs(env: Env): Promise<void> {
   const now = nowSeconds();
   await env.DB.prepare(`UPDATE inbound_jobs SET status = 'pending', locked_until = 0
     WHERE (status = 'processing' AND locked_until < ?) OR (status = 'enqueued' AND updated_at < ?)`)
-    .bind(now, now - 300).run();
+    .bind(now, now - 60).run();
   const pending = await env.DB.prepare("SELECT payload FROM inbound_jobs WHERE status = 'pending' ORDER BY created_at LIMIT 25")
     .all<{ payload: string }>();
   for (const row of pending.results) {
@@ -76,4 +78,69 @@ export async function recoverJobs(env: Env): Promise<void> {
     await dispatchOutbound(env, tenant, row);
   }
   await finalizeDocuments(env);
+  await checkWahaWatchdog(env).catch((err) => console.warn('waha watchdog skipped', err));
+}
+
+/**
+ * Checks active WAHA sessions every 10 minutes. Automatically restarts FAILED/STOPPED
+ * sessions and alerts the platform owner if a session stays offline or needs QR scan.
+ */
+async function checkWahaWatchdog(env: Env): Promise<void> {
+  if (!env.CACHE) return;
+  const lockKey = 'waha:watchdog:last';
+  if (await env.CACHE.get(lockKey)) return;
+  await env.CACHE.put(lockKey, String(nowSeconds()), { expirationTtl: 600 });
+
+  const rows = await env.DB.prepare(
+    "SELECT * FROM tenants WHERE channel = 'waha' AND status = 'active' AND deleted_at IS NULL AND waha_base_url IS NOT NULL LIMIT 10",
+  ).all<Tenant>();
+
+  for (const tenant of rows.results) {
+    const cfg = await wahaConfig(env, tenant);
+    if (!cfg) continue;
+    const base = cfg.baseUrl.replace(/\/+$/, '');
+    const headers: Record<string, string> = cfg.apiKey ? { 'X-Api-Key': cfg.apiKey } : {};
+    let status = 'UNREACHABLE';
+    try {
+      const r = await fetch(`${base}/api/sessions/${encodeURIComponent(cfg.session)}`, {
+        headers,
+        signal: AbortSignal.timeout(4000),
+      });
+      if (r.ok) {
+        const data = (await r.json().catch(() => null)) as { status?: string } | null;
+        status = data?.status ?? 'UNKNOWN';
+      } else if (r.status === 404) {
+        status = 'STOPPED';
+      }
+    } catch {
+      status = 'UNREACHABLE';
+    }
+
+    if (status === 'WORKING') continue;
+
+    // Self-heal FAILED / STOPPED sessions automatically
+    if (status === 'FAILED' || status === 'STOPPED') {
+      await fetch(`${base}/api/sessions/${encodeURIComponent(cfg.session)}/restart`, {
+        method: 'POST',
+        headers,
+        signal: AbortSignal.timeout(4000),
+      }).catch(() => null);
+    }
+
+    const alertKey = `waha:alert:${tenant.id}`;
+    if (!(await env.CACHE.get(alertKey))) {
+      await env.CACHE.put(alertKey, status, { expirationTtl: 21600 }); // 6 hours
+      await recordEvent(
+        env,
+        tenant.id,
+        'configuration',
+        `WAHA watchdog: sesi ${cfg.session} berstatus ${status}. Perlu cek koneksi/QR di Perangkat WhatsApp.`,
+      );
+      await notifyPlatform(env, 'waha_offline', {
+        company: tenant.name,
+        session: cfg.session,
+        status,
+      });
+    }
+  }
 }

@@ -24,7 +24,10 @@ export type AuditAction =
   | 'tenant.waha_session'
   | 'platform.llm'
   | 'lead.update'
-  | 'beta.update';
+  | 'beta.update'
+  | 'kb.chatbot'
+  | 'kb.hermes_learn'
+  | 'onboarding.completed';
 
 export async function recordAudit(
   env: Env,

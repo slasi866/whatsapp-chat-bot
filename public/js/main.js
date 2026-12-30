@@ -34,6 +34,8 @@ import * as auditView from './views/audit.js';
 import * as devicesView from './views/devices.js';
 import * as sandboxView from './views/sandbox.js';
 import * as setupView from './views/setup.js';
+import * as aiFixerView from './views/ai-fixer.js';
+import { initAsistenChat, destroyAsistenChat } from './components/asisten-chat.js';
 
 const VIEWS = {
   overview: { module: overviewView, title: 'Ringkasan', adminOnly: true },
@@ -51,6 +53,7 @@ const VIEWS = {
   settings: { module: settingsView, title: 'Pengaturan' },
   operations: { module: operationsView, title: 'Operasional' },
   'beta-requests': { module: betaRequestsView, title: 'Permintaan beta', adminOnly: true },
+  'ai-fixer': { module: aiFixerView, title: 'AI Fixer & Tiket', adminOnly: true },
 };
 
 const root = byId('root');
@@ -93,6 +96,7 @@ async function signIn(key, remember) {
 function signOut(message = null) {
   routeVersion++;
   runTeardowns();
+  destroyAsistenChat();
   resetSession();
   shell?.destroy();
   shell = null;
@@ -101,6 +105,7 @@ function signOut(message = null) {
 }
 
 function showLogin() {
+  destroyAsistenChat();
   mount(root, renderLogin(signIn));
   document.title = `Masuk · ${BRAND.console}`;
 }
@@ -108,6 +113,7 @@ function showLogin() {
 function showShell() {
   shell = buildShell({ onLogout: () => signOut() });
   mount(root, shell.shell);
+  initAsistenChat();
 }
 
 // A key revoked mid-session drops straight back to login.

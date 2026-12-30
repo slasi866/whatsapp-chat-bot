@@ -17,7 +17,7 @@ const STEPS = [
     body: 'Sambungkan nomor WhatsApp bisnis Anda supaya bot bisa menerima pesan.',
     view: 'settings',
     action: 'Buka Pengaturan',
-    keys: ['configuration', 'meta_configuration'],
+    keys: ['configuration'],
   },
   {
     title: 'Lengkapi info bisnis',

@@ -16,21 +16,22 @@ const listeners = new Set();
 
 export function readTheme() {
   try {
-    if (localStorage.getItem(LEGACY_KEY) === 'dark' && !localStorage.getItem('pesat.theme_explicit_dark')) {
-      localStorage.setItem(STORAGE_KEY, 'light');
-      localStorage.setItem(LEGACY_KEY, 'light');
-      return 'light';
+    if (!localStorage.getItem('pesat.theme_v2')) {
+      localStorage.setItem(STORAGE_KEY, 'dark');
+      localStorage.setItem(LEGACY_KEY, 'dark');
+      localStorage.setItem('pesat.theme_v2', '1');
+      return 'dark';
     }
     const stored = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_KEY);
-    return stored === 'dark' ? 'dark' : 'light';
+    return stored === 'light' ? 'light' : 'dark';
   } catch {
-    return 'light';
+    return 'dark';
   }
 }
 
-/** The palette actually on screen. Default is clean white. */
+/** The palette actually on screen. Default is dark to match the landing & dashboard. */
 export function resolvedTheme(mode = readTheme()) {
-  return mode === 'dark' ? 'dark' : 'light';
+  return mode === 'light' ? 'light' : 'dark';
 }
 
 export function applyTheme(mode) {

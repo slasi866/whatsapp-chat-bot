@@ -1,6 +1,6 @@
 import { h, mount } from '../core/dom.js';
 import { endpoints } from '../core/api.js';
-import { store } from '../core/store.js';
+import { isAdmin, store } from '../core/store.js';
 import { toast } from '../core/toast.js';
 import { confirmDialog, infoDialog } from '../core/modal.js';
 import { pageHead } from '../components/shell.js';
@@ -299,6 +299,7 @@ export async function render({ isCurrent = () => true } = {}) {
       : rows;
     rows = visible;
     if (rows.length === 0) {
+      const isFiltered = Boolean(filterText && (initial.total ?? documents.length) > 0);
       mount(
         tableSlot,
         h(
@@ -306,9 +307,10 @@ export async function render({ isCurrent = () => true } = {}) {
           { class: 'card' },
           emptyState({
             iconName: 'book',
-            title: 'Knowledge base masih kosong',
-            message:
-              'Tanpa dokumen, bot tidak punya bahan menjawab dan akan selalu mengaku tidak tahu. Mulai dari daftar harga dan FAQ.',
+            title: isFiltered ? 'Dokumen tidak ditemukan' : 'Knowledge base masih kosong',
+            message: isFiltered
+              ? `Tidak ada judul dokumen yang cocok dengan "${filterText}".`
+              : 'Tanpa dokumen, bot tidak punya bahan menjawab dan akan selalu mengaku tidak tahu. Mulai dari daftar harga dan FAQ.',
           }),
         ),
       );
@@ -350,6 +352,7 @@ export async function render({ isCurrent = () => true } = {}) {
         h('div', { class: 'row wrap' },
         document_.status === 'ready' && button({ label: 'Edit', size: 'sm', onClick: async () => {
           try { const { document: full } = await endpoints.getDocument(tenantId, document_.id);
+            tabButtons.manual?.click();
             editingInput.value = document_.id; titleInput.value = full.title; contentInput.value = full.content;
             titleInput.dispatchEvent(new Event('input', { bubbles: true }));
             addButton.querySelector('.btn-label').textContent = 'Simpan versi pengganti';
@@ -392,33 +395,223 @@ export async function render({ isCurrent = () => true } = {}) {
 
   drawTable(documents);
 
+  // --- Internal KB Chatbot (Asisten KB) & Hermes Self-Learning -----------
+  const kbChatHistory = [];
+  const kbThread = h('div', {
+    class: 'chat-scroll',
+    style: { minHeight: '210px', maxHeight: '340px', background: 'var(--c-chat-bg)', padding: '14px', borderRadius: '10px' },
+  });
+  function kbBubble(text, outbound, actions = []) {
+    return h(
+      'div',
+      { class: ['bubble', outbound && 'bubble--out'] },
+      h('div', { text, style: { whiteSpace: 'pre-wrap' } }),
+      actions.length > 0
+        ? h('div', { class: 'row wrap', style: { gap: '6px', marginTop: '8px' } }, actions.map((a) => badge(a.detail, 'success', true)))
+        : null,
+    );
+  }
+  kbThread.appendChild(
+    kbBubble(
+      'Halo! Saya Asisten KB internal Anda.\n\nCukup ketik perintah seperti "tambahkan promo diskon 20% sampai akhir bulan" atau "ubah jam buka jadi 09.00-21.00", saya akan langsung rapikan & perbarui Knowledge Base untuk Anda.',
+      false,
+    ),
+  );
+
+  const kbChatInput = textarea({
+    id: 'kb-chat-input',
+    rows: 2,
+    placeholder: 'Contoh: Tambahkan paket Pro Rp750rb/bulan, atau ubah jam buka jadi 08.00 - 21.00 WIB...',
+  });
+  const kbChatSend = button({
+    label: 'Kirim',
+    iconName: 'send',
+    variant: 'primary',
+    type: 'button',
+    onClick: () => sendKbChat(),
+  });
+  async function sendKbChat(preset = null) {
+    const text = (preset ?? kbChatInput.value).trim();
+    if (!text) return;
+    kbThread.appendChild(kbBubble(text, true));
+    kbThread.scrollTop = kbThread.scrollHeight;
+    if (!preset) kbChatInput.value = '';
+    setLoading(kbChatSend, true);
+    try {
+      const res = await endpoints.kbChat(tenantId, text, kbChatHistory);
+      kbChatHistory.push({ role: 'user', content: text }, { role: 'assistant', content: res.reply });
+      kbThread.appendChild(kbBubble(res.reply, false, res.actions_applied ?? []));
+      kbThread.scrollTop = kbThread.scrollHeight;
+      if (res.documents_changed) {
+        toast('Knowledge base diperbarui oleh Asisten KB.', 'success');
+        await refresh();
+      }
+    } catch (err) {
+      kbThread.appendChild(notice(err.message, 'danger'));
+    } finally {
+      setLoading(kbChatSend, false);
+      kbChatInput.focus();
+    }
+  }
+  kbChatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendKbChat();
+    }
+  });
+
+  const kbChatCard = card(
+    cardHead('Ngobrol untuk Update Knowledge Base', badge('Paling Mudah', 'success', true)),
+    cardBody(
+      h(
+        'div',
+        { class: 'col', style: { gap: '12px' } },
+        h(
+          'div',
+          { class: 'row wrap', style: { gap: '6px' } },
+          button({ label: '+ Tambah produk / harga', size: 'sm', onClick: () => { kbChatInput.value = 'Tambahkan info produk baru: '; kbChatInput.focus(); } }),
+          button({ label: 'Ubah jam buka', size: 'sm', onClick: () => { kbChatInput.value = 'Ubah jam operasional kami menjadi '; kbChatInput.focus(); } }),
+          button({ label: 'Cek isi KB saat ini', size: 'sm', onClick: () => sendKbChat('Apa saja info dan dokumen yang sudah tersimpan di Knowledge Base saat ini?') }),
+        ),
+        kbThread,
+        h('div', { class: 'composer' }, kbChatInput, kbChatSend),
+      ),
+    ),
+  );
+
+  const hermesResult = h('div', {});
+  const hermesBtn = button({
+    label: 'Jalankan Hermes Auto-Learn Sekarang',
+    iconName: 'sparkles',
+    variant: 'primary',
+    type: 'button',
+    onClick: async () => {
+      setLoading(hermesBtn, true);
+      hermesResult.replaceChildren(notice('Hermes sedang membaca riwayat chat & koreksi admin 7 hari terakhir...', 'info'));
+      try {
+        const res = await endpoints.hermesLearn(tenantId);
+        if (res.learned?.length > 0) {
+          toast(`Hermes mempelajari ${res.learned.length} pembaruan baru!`, 'success');
+          hermesResult.replaceChildren(
+            h(
+              'div',
+              { class: 'col', style: { gap: '8px' } },
+              notice(`Hermes menemukan & menyimpan ${res.learned.length} pembaruan KB otomatis:`, 'success'),
+              ...res.learned.map((l) =>
+                notice(`${l.replaced ? '[Diperbarui]' : '[Baru]'} ${l.title} — ${l.reason}`, 'info'),
+              ),
+            ),
+          );
+          await refresh();
+        } else {
+          hermesResult.replaceChildren(notice(res.skippedReason || 'Belum ada kesalahan berulang baru yang perlu ditambahkan.', 'info'));
+        }
+      } catch (err) {
+        hermesResult.replaceChildren(notice(err.message, 'danger'));
+      } finally {
+        setLoading(hermesBtn, false);
+      }
+    },
+  });
+  const hermesCard = card(
+    cardHead('Hermes Self-Learning KB', badge('Otomatis Tiap Malam', 'info')),
+    cardBody(
+      h(
+        'div',
+        { class: 'col', style: { gap: '12px' } },
+        h('p', {
+          class: 'muted t-sm',
+          text: 'Seperti Hermes, sistem ini membaca pertanyaan customer yang berulang kali tidak terjawab atau dikoreksi oleh admin di Inbox, lalu otomatis menambah atau memperbarui dokumen Knowledge Base agar bot tidak mengulangi kesalahan yang sama.',
+        }),
+        h('div', { class: 'row' }, hermesBtn),
+        hermesResult,
+      ),
+    ),
+  );
+
+  // --- Tabbed workspace for calm UX --------------------------------------
+  const panels = {
+    chat: kbChatCard,
+    hermes: hermesCard,
+    manual: card(cardHead('Tambah atau Edit Dokumen Manual'), addForm),
+    research: researchCard,
+    search: card(
+      cardHead('Tes Retrieval (Pencarian Bot)'),
+      cardBody(
+        h(
+          'div',
+          { class: 'col', style: { gap: '10px' } },
+          h('p', {
+            class: 'muted t-sm',
+            text: 'Lihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.',
+          }),
+          h('div', { class: 'row' }, h('div', { style: { flex: '1' } }, queryInput), searchButton),
+          resultSlot,
+        ),
+      ),
+    ),
+  };
+  const admin = isAdmin();
+  const primaryTabs = [
+    { key: 'chat', label: 'Chat Asisten KB' },
+    { key: 'hermes', label: 'Hermes Auto-Learn' },
+  ];
+  const advancedTabs = [
+    { key: 'manual', label: 'Form Manual' },
+    { key: 'research', label: 'Riset Web AI' },
+    { key: 'search', label: 'Tes Pencarian' },
+  ];
+  const tabButtons = {};
+  function activateTab(key) {
+    for (const [k, el] of Object.entries(panels)) el.hidden = k !== key;
+    for (const [k, btn] of Object.entries(tabButtons)) {
+      btn.classList.toggle('btn--primary', k === key);
+    }
+  }
+  const makeTabBtn = (td) => {
+    const b = button({ label: td.label, size: 'sm', onClick: () => activateTab(td.key) });
+    tabButtons[td.key] = b;
+    return b;
+  };
+  const advancedNodes = advancedTabs.map((td) => {
+    const btn = makeTabBtn(td);
+    if (!admin) btn.hidden = true;
+    return btn;
+  });
+  const moreToggle = admin
+    ? null
+    : button({
+        label: 'Opsi lanjutan',
+        size: 'sm',
+        variant: 'ghost',
+        onClick: () => {
+          const showing = advancedNodes.some((n) => !n.hidden);
+          for (const n of advancedNodes) n.hidden = showing;
+          moreToggle.textContent = showing ? 'Opsi lanjutan' : 'Sembunyikan opsi lanjutan';
+          if (showing) activateTab('chat');
+        },
+      });
+  const tabBar = h(
+    'div',
+    { class: 'row wrap', style: { gap: '8px', marginBottom: '4px' } },
+    ...primaryTabs.map(makeTabBtn),
+    ...advancedNodes,
+    moreToggle,
+  );
+  activateTab('chat');
+
   return h(
     'div',
     {},
     pageHead(
-      'Knowledge base',
-      'Sumber referensi bot. Periksa akurasi dokumen dan uji jawaban sebelum menerima customer.',
+      'Info & Asisten Knowledge Base',
+      'Perbarui info bisnis semudah mengobrol dengan asisten internal, aktifkan Hermes self-learning, atau kelola dokumen manual.',
     ),
     h(
       'div',
-      { class: 'col', style: { gap: '16px', maxWidth: '860px' } },
-      researchCard,
-      card(cardHead('Atau Tambah Dokumen Manual'), addForm),
-      card(
-        cardHead('Tes retrieval'),
-        cardBody(
-          h(
-            'div',
-            { class: 'col', style: { gap: '10px' } },
-            h('p', {
-              class: 'muted t-sm',
-              text: 'Lihat passage yang akan dibaca bot untuk sebuah pertanyaan, sebelum customer menanyakannya.',
-            }),
-            h('div', { class: 'row' }, h('div', { style: { flex: '1' } }, queryInput), searchButton),
-            resultSlot,
-          ),
-        ),
-      ),
+      { class: 'col', style: { gap: '14px', maxWidth: '880px' } },
+      tabBar,
+      ...Object.values(panels),
     ),
     h('div', { class: 'section-title' }, countHeading, h('div', { style: { minWidth: '240px' } }, filterInput)),
     tableSlot,

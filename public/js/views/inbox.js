@@ -478,6 +478,27 @@ export async function render({ isCurrent = () => true } = {}) {
     );
   }
 
+  function playNotificationSound() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(587.33, ctx.currentTime); // D5
+      osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.12); // A5
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.25);
+    } catch {
+      // AudioContext might be restricted by browser autoplay policy
+    }
+  }
+
   async function loadMessages(conversationId, quiet = false, older = false) {
     if (!current() || (quiet && sending)) return;
     const request = ++threadRequest;
@@ -500,9 +521,16 @@ export async function render({ isCurrent = () => true } = {}) {
       if (!current() || request !== threadRequest || store.activeConversationId !== conversationId) return;
       const firstLoad = history.length === 0;
       const byId = new Map((older || quiet ? history : []).map((m) => [m.id ?? `${m.created_at}:${m.role}:${m.content}`, m]));
+      const prevCount = history.length;
       for (const message of data.messages) byId.set(message.id ?? `${message.created_at}:${message.role}:${message.content}`, message);
       history = [...byId.values()].sort((a, b) => a.created_at - b.created_at || (a.cursor_id ?? 0) - (b.cursor_id ?? 0));
       if (older || !quiet || firstLoad) { historyCursor = data.next_before; historyMore = data.has_more; }
+      if (quiet && !firstLoad && history.length > prevCount) {
+        const latest = history[history.length - 1];
+        if (latest && latest.role === 'user') {
+          playNotificationSound();
+        }
+      }
       messages = history;
     } catch (error) {
       if (!current() || request !== threadRequest || store.activeConversationId !== conversationId) return;
@@ -525,7 +553,7 @@ export async function render({ isCurrent = () => true } = {}) {
     const canReply = withinServiceWindow(conversation.last_inbound_at);
 
     const ownerButton = button({
-      label: isHuman ? 'Kembalikan ke bot' : 'Ambil alih',
+      label: isHuman ? 'Kembalikan ke Bot' : 'Ambil Alih',
       iconName: isHuman ? 'bot' : 'user',
       size: 'sm',
       variant: isHuman ? 'default' : 'primary',

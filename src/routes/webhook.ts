@@ -4,7 +4,7 @@ import { verifyMetaSignature } from '../lib/signature';
 import { decryptSecret } from '../lib/crypto';
 import { getTenantByPhoneNumberId, getTenantToken } from '../lib/tenants';
 import { createWhatsAppClient } from '../lib/whatsapp';
-import { enqueueJob, storeInboundJob } from '../lib/jobs';
+import { enqueueJob, processInboundJob, storeInboundJob } from '../lib/jobs';
 import { recordReceipt } from '../lib/outbox';
 import { nowSeconds } from '../lib/ids';
 import { whatsappClientFor } from '../lib/channel';
@@ -78,7 +78,7 @@ async function instantAck(env: Env, tenant: Tenant, jobs: InboundJob[]): Promise
       const owner = await env.DB.prepare('SELECT status FROM conversations WHERE tenant_id = ? AND contact_wa_id = ?')
         .bind(tenant.id, job.from).first<{ status: string }>();
       await wa.markRead(job.waMessageId);
-      if (owner?.status !== 'human' && !job.mediaType) await wa.react(job.from, job.waMessageId, '⏳');
+      // Emoji reaction removed as requested by user to keep chat natural and fast.
     }
   } catch (error) {
     console.warn('instant ack skipped', error);
@@ -177,7 +177,18 @@ webhook.post('/whatsapp', async (c) => {
     }
   }
 
-  for (const job of jobs) await enqueueJob(c.env, job);
+  for (const job of jobs) {
+    await enqueueJob(c.env, job);
+    try {
+      c.executionCtx.waitUntil(
+        processInboundJob(c.env, job).catch((err: any) => {
+          if (err?.message !== 'database is not open') {
+            console.error('immediate inbound processing failed', err);
+          }
+        }),
+      );
+    } catch { /* durable job is in queue */ }
+  }
   for (const ack of acks) {
     // Off the response path: Meta gets its 200 without waiting on the Graph API.
     try { c.executionCtx.waitUntil(instantAck(c.env, ack.tenant, ack.jobs)); }
@@ -213,9 +224,19 @@ webhook.post('/waha/:token', async (c) => {
   const token = c.req.param('token');
   if (!token || token.length < 16) return c.text('Forbidden', 403);
 
-  const tenant = await c.env.DB.prepare('SELECT * FROM tenants WHERE waha_hook_token = ? AND deleted_at IS NULL')
-    .bind(token).first<Tenant>();
-  if (!tenant) return c.text('Forbidden', 403);
+  const cacheKey = `tenant:waha_token:${token}`;
+  let tenant: Tenant | null = null;
+  if (c.env.CACHE) {
+    tenant = await c.env.CACHE.get<Tenant>(cacheKey, 'json').catch(() => null);
+  }
+  if (!tenant) {
+    tenant = await c.env.DB.prepare('SELECT * FROM tenants WHERE waha_hook_token = ? AND deleted_at IS NULL')
+      .bind(token).first<Tenant>();
+    if (!tenant) return c.text('Forbidden', 403);
+    if (c.env.CACHE) {
+      await c.env.CACHE.put(cacheKey, JSON.stringify(tenant), { expirationTtl: 300 }).catch(() => {});
+    }
+  }
 
   const body = await c.req.json<WahaEvent>().catch(() => null);
   // WAHA sends session status, presence and receipts on the same hook; only a
@@ -241,13 +262,20 @@ webhook.post('/waha/:token', async (c) => {
   };
 
   if (await storeInboundJob(c.env, job)) {
-    await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
-      .bind(nowSeconds(), tenant.id).run();
-    await enqueueJob(c.env, job);
-    if (tenant.bot_mode === 'advisor') {
-      try { c.executionCtx.waitUntil(instantAck(c.env, tenant, [job])); }
-      catch { await instantAck(c.env, tenant, [job]); }
+    if (!tenant.wa_test_received_at) {
+      await c.env.DB.prepare('UPDATE tenants SET wa_test_received_at = ? WHERE id = ?')
+        .bind(nowSeconds(), tenant.id).run();
     }
+    await enqueueJob(c.env, job);
+    try {
+      c.executionCtx.waitUntil(
+        processInboundJob(c.env, job).catch((err: any) => {
+          if (err?.message !== 'database is not open') {
+            console.error('immediate waha inbound processing failed', err);
+          }
+        }),
+      );
+    } catch { /* durable job is in queue */ }
   }
   return c.text('OK', 200);
 });

@@ -35,18 +35,21 @@ function greeting() {
 }
 
 function tenantTile(tenant, deviceInfo) {
-  const channel = tenant.channel ?? 'cloud';
-  const connected = channel === 'waha'
-    ? Boolean(tenant.waha_base_url && tenant.waha_session && tenant.waha_key_set)
-    : Boolean(tenant.wa_phone_number_id && tenant.wa_token_set);
-
-  const phoneNumber = deviceInfo?.number
-    ? `+${deviceInfo.number}`
-    : tenant.wa_phone_number_id
-      ? `ID ${tenant.wa_phone_number_id}`
-      : null;
-
   const isActive = tenant.status === 'active';
+  const channel = tenant.channel ?? 'cloud';
+  const connected = isActive && (channel === 'waha'
+    ? Boolean(tenant.waha_base_url && tenant.waha_session && tenant.waha_key_set)
+    : Boolean(tenant.wa_phone_number_id && tenant.wa_token_set));
+
+  const phoneNumber = isActive
+    ? (deviceInfo?.number
+        ? `+${deviceInfo.number}`
+        : (tenant.wa_phone_number_id
+            ? (tenant.wa_phone_number_id.startsWith('+') || tenant.wa_phone_number_id.startsWith('0')
+                ? tenant.wa_phone_number_id
+                : `ID ${tenant.wa_phone_number_id}`)
+            : null))
+    : null;
 
   return h(
     'div',
@@ -171,8 +174,6 @@ export async function render({ isCurrent = () => true } = {}) {
     statTile({
       label: t('overview.total_company'),
       value: fmtNumber(total),
-      count: total,
-      format: fmtNumber,
       iconName: 'building',
       sub: t('overview.active_count', { count: fmtNumber(active) }),
     }),

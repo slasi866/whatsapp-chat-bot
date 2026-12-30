@@ -80,13 +80,13 @@ describe('resolveChoice', () => {
 
 describe('turnInstruction', () => {
   it('asks a numbered question while under the limit', () => {
-    expect(turnInstruction(1)).toContain('PERTANYAAN KE-1');
-    expect(turnInstruction(4)).toContain('diagnosa');
+    expect(turnInstruction(1)).toContain('Giliran ke-1');
+    expect(turnInstruction(4)).toContain('jawab tajam sesuai konteks');
   });
   it('stops asking once five questions are answered', () => {
     const final = turnInstruction(MAX_QUESTIONS + 1);
-    expect(final).toContain('STOP bertanya');
-    expect(final).not.toContain('PERTANYAAN KE-');
+    expect(final).toContain('rekomendasi solusi');
+    expect(final).not.toContain('Giliran ke-');
   });
 });
 
@@ -94,14 +94,18 @@ describe('system prompt', () => {
   it('sends the prompt from the specification first', () => {
     const [system] = buildAdvisorMessages([], 'halo', 1, null);
     expect(system!.content.startsWith(ADVISOR_SYSTEM_PROMPT)).toBe(true);
-    expect(ADVISOR_SYSTEM_PROMPT).toContain('5 ATURAN SUPER KRITIS');
+    expect(ADVISOR_SYSTEM_PROMPT).toContain('OPTIMASI SKIMMER READER');
   });
 });
 
 describe('detectBrand', () => {
-  it('finds a legal form or a domain', () => {
+  it('finds a legal form, domain, url, social handle, or fallback name on turn 2', () => {
     expect(detectBrand('saya punya PT Maju Jaya di Surabaya')).toBe('PT Maju Jaya');
     expect(detectBrand('cek aja kopisenja.id')).toBe('kopisenja.id');
+    expect(detectBrand('JDP.team')).toBe('JDP.team');
+    expect(detectBrand('website kami https://kopisenja.com/menu')).toBe('https://kopisenja.com/menu');
+    expect(detectBrand('ig kami @kopisenja.id')).toBe('@kopisenja.id');
+    expect(detectBrand('Kopi Senja Nusantara', true)).toBe('Kopi Senja Nusantara');
   });
   it('returns null for plain answers', () => {
     expect(detectBrand('omzet saya sekitar 100 juta')).toBeNull();

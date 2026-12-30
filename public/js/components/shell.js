@@ -16,7 +16,7 @@ const TENANT_NAV = [
   { view: 'setup', label: 'Mulai di sini', iconName: 'check' },
   { view: 'inbox', label: 'Pesan masuk', iconName: 'inbox' },
   { view: 'sandbox', label: 'Coba bot', iconName: 'sparkles' },
-  { view: 'kb', label: 'Info bisnis', iconName: 'book' },
+  { view: 'kb', label: 'Info & Asisten KB', iconName: 'book' },
   { view: 'leads', label: 'Calon pelanggan', iconName: 'target' },
   { view: 'settings', label: 'Pengaturan', iconName: 'settings' },
 ];
@@ -380,6 +380,12 @@ export function buildShell({ onLogout }) {
             label: t('nav.devices'),
             iconName: 'inbox',
             current: nextRoute.name === 'devices',
+          }),
+          navItem({
+            href: '#/ai-fixer',
+            label: 'AI Fixer & Tiket',
+            iconName: 'sparkles',
+            current: nextRoute.name === 'ai-fixer',
           }),
         ),
       );

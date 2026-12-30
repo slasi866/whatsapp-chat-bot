@@ -1,7 +1,7 @@
 import type { Env, Tenant } from '../types';
 import { type ChatMessage, complete, parseToolArguments } from './llm';
 import { buildSystemMessage } from './prompt';
-import { getOverviewChunks, retrieve } from './rag';
+import { finalizeDocuments, getOverviewChunks, retrieve } from './rag';
 import { checkGrounding } from './guardrail';
 import { localMessage } from './locale';
 import { resolveLlmConfig } from './tenants';
@@ -57,6 +57,7 @@ export async function simulateReply(
 ): Promise<SandboxResult> {
   const started = Date.now();
   const trimmed = history.slice(-MAX_TURNS);
+  await finalizeDocuments(env, tenant.id).catch(() => {});
 
   let chunks = await retrieve(env, tenant.id, text);
   if (chunks.length === 0) {
@@ -195,14 +196,27 @@ export async function simulateAdvisor(
 ): Promise<SandboxResult> {
   const started = Date.now();
   const trimmed = history.slice(-MAX_TURNS);
+  await finalizeDocuments(env, tenant.id).catch(() => {});
   // Each earlier reply of the bot was one question, which is what the live
   // pipeline counts to decide when the interview must stop.
   const questionNumber = trimmed.filter((turn) => turn.role === 'assistant').length + 1;
   const final = questionNumber > MAX_QUESTIONS;
 
+  let knowledgeContext: string | null = null;
+  let passages: { title: string; score: number; text: string }[] = [];
+  try {
+    const chunks = await retrieve(env, tenant.id, text, 4, 0.25).catch(() => []);
+    const overview = chunks.length < 2 ? await getOverviewChunks(env, tenant.id, 3).catch(() => []) : [];
+    const allChunks = [...chunks, ...overview].slice(0, 5);
+    if (allChunks.length > 0) {
+      knowledgeContext = allChunks.map((c) => `[${c.title}]: ${c.text}`).join('\n\n');
+      passages = allChunks.map((c) => ({ title: c.title, score: c.score, text: c.text.slice(0, 600) }));
+    }
+  } catch { /* best-effort hybrid context */ }
+
   const config = await advisorLlmConfig(env, tenant);
-  const result = await complete(config, buildAdvisorMessages(trimmed, text, questionNumber, null), false,
-    { temperature: 0.7, maxTokens: 900 });
+  const result = await complete(config, buildAdvisorMessages(trimmed, text, questionNumber, null, knowledgeContext, tenant), false,
+    { temperature: 0.7, maxTokens: 1200 });
   await recordTokens(env, tenant.id, result.inputTokens, result.outputTokens, {
     provider: config.provider, source: 'simulation', billing: 'platform' });
 
@@ -210,7 +224,7 @@ export async function simulateAdvisor(
   return {
     reply: parsed.text || localMessage(tenant.language, 'fallback'),
     outcome: final ? 'advisor_final' : 'advisor_question',
-    passages: [],
+    passages,
     lead: null,
     handoverReason: null,
     inputTokens: result.inputTokens,

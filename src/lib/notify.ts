@@ -18,12 +18,13 @@ export const NOTIFY_EMAIL_KEY = 'notify_email_key';
 export const NOTIFY_EMAIL_FROM = 'notify_email_from';
 export const NOTIFY_EMAIL_TO = 'notify_email_to';
 
-export type PlatformEvent = 'beta_request' | 'handover' | 'quota_exhausted';
+export type PlatformEvent = 'beta_request' | 'handover' | 'quota_exhausted' | 'waha_offline';
 
 const TITLES: Record<PlatformEvent, string> = {
   beta_request: 'Permintaan beta baru',
   handover: 'Percakapan menunggu agent',
   quota_exhausted: 'Kuota tenant habis',
+  waha_offline: 'Sesi WhatsApp WAHA terputus',
 };
 
 async function settings(env: Env): Promise<Map<string, string>> {

@@ -175,7 +175,7 @@ export async function finalizeDocuments(env: Env, tenantId?: string): Promise<vo
     WHERE status = 'indexing' AND index_lease_until < ? AND indexed_at IS NULL`).bind(nowSeconds()).run();
   const docs = await env.DB.prepare(`SELECT id, tenant_id, replaces_id, chunk_count, indexed_at FROM documents
     WHERE status = 'indexing' AND indexed_at <= ? ${tenantId ? 'AND tenant_id = ?' : ''} LIMIT 10`)
-    .bind(nowSeconds() - 45, ...(tenantId ? [tenantId] : [])).all<{ id: string; tenant_id: string; replaces_id: string | null; chunk_count: number; indexed_at: number }>();
+    .bind(nowSeconds() - 3, ...(tenantId ? [tenantId] : [])).all<{ id: string; tenant_id: string; replaces_id: string | null; chunk_count: number; indexed_at: number }>();
   for (const doc of docs.results) {
     const chunks = await env.DB.prepare('SELECT id FROM chunks WHERE document_id = ?').bind(doc.id).all<{ id: string }>();
     let visible = 0;
@@ -276,6 +276,82 @@ export async function getOverviewChunks(
     .all<{ id: string; text: string; title: string }>();
 
   return rows.results.map((r) => ({ text: r.text, title: r.title, score: 0.5 }));
+}
+
+const STOP_WORDS = new Set([
+  'yang', 'untuk', 'pada', 'ke', 'para', 'namun', 'menurut', 'antara', 'dia', 'mereka',
+  'anda', 'kita', 'aku', 'kamu', 'kami', 'serta', 'di', 'dari', 'oleh', 'setelah',
+  'tentang', 'karena', 'ketika', 'walaupun', 'sambil', 'sampai', 'sejak', 'jika',
+  'agar', 'supaya', 'atau', 'dan', 'ini', 'itu', 'adalah', 'yaitu', 'yakni', 'apa',
+  'sih', 'dong', 'ya', 'kan', 'min', 'kak', 'gan', 'sis', 'bro', 'halo', 'hai', 'bisa', 'mau',
+  'tolong', 'info', 'tanya', 'ada', 'tidak', 'nggak', 'gak', 'bukan',
+]);
+
+const SYNONYMS: Record<string, string> = {
+  kouta: 'kuota',
+  quota: 'kuota',
+  qouta: 'kuota',
+  hrg: 'harga',
+  brp: 'berapa',
+  brapa: 'berapa',
+  pket: 'paket',
+  langganan: 'paket',
+  biaya: 'harga',
+  tarif: 'harga',
+  pricelist: 'harga',
+};
+
+/**
+ * Fast sub-millisecond keyword retrieval in D1.
+ * Skips the 2-3 second Workers AI embedding network hop whenever text contains clear keywords.
+ */
+export async function fastKeywordRetrieve(
+  env: Env,
+  tenantId: string,
+  query: string,
+  limit = 4,
+): Promise<RetrievedChunk[]> {
+  const rawWords = query
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 3 && !STOP_WORDS.has(w));
+
+  const termSet = new Set<string>();
+  for (const w of rawWords) {
+    termSet.add(w);
+    if (SYNONYMS[w]) termSet.add(SYNONYMS[w]);
+    const stemmed = w.replace(/(nya|kan|kah|lah|ku|mu)$/, '');
+    if (stemmed.length >= 3 && !STOP_WORDS.has(stemmed)) {
+      termSet.add(stemmed);
+      if (SYNONYMS[stemmed]) termSet.add(SYNONYMS[stemmed]);
+    }
+  }
+
+  const terms = Array.from(termSet).slice(0, 5);
+  if (terms.length === 0) return [];
+
+  const conditions = terms.map(() => '(lower(c.text) LIKE ? OR lower(d.title) LIKE ?)').join(' OR ');
+  const bindings: string[] = [];
+  for (const term of terms) {
+    bindings.push(`%${term}%`, `%${term}%`);
+  }
+
+  const rows = await env.DB.prepare(
+    `SELECT c.id, c.text, d.title
+     FROM chunks c JOIN documents d ON d.id = c.document_id
+     WHERE c.tenant_id = ? AND c.active = 1 AND d.status = 'ready' AND (${conditions})
+     ORDER BY
+       CASE
+         WHEN lower(d.title) LIKE ? THEN 0
+         ELSE 1
+       END,
+       c.ordinal ASC LIMIT ?`,
+  )
+    .bind(tenantId, ...bindings, `%${terms[0]}%`, limit)
+    .all<{ id: string; text: string; title: string }>();
+
+  return (rows.results ?? []).map((r) => ({ text: r.text, title: r.title, score: 0.85 }));
 }
 
 /**

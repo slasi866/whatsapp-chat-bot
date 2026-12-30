@@ -1,17 +1,18 @@
 import type { MiddlewareHandler } from 'hono';
 import type { Env, Tenant } from '../types';
 import { safeEqual, sha256Hex } from '../lib/crypto';
-import { getTenantByApiKeyHash } from '../lib/tenants';
+import { nowSeconds } from '../lib/ids';
+import { getTenantByApiKeyHash, getTenantById } from '../lib/tenants';
 
 export interface AuthVars {
   role: 'admin' | 'tenant';
   tenant?: Tenant;
+  user?: { id: string; email: string; name: string; role: 'admin' | 'tenant' };
 }
 
 /**
- * Two callers exist: the platform owner, holding ADMIN_API_KEY, and a tenant
- * dashboard holding that tenant's own key. A tenant key is scoped to its own
- * row by requireTenantAccess below.
+ * Callers may present ADMIN_API_KEY, a user session token (`st_...`), or a
+ * tenant API key (`pk_...`).
  */
 export const authenticate: MiddlewareHandler<{
   Bindings: Env;
@@ -28,9 +29,42 @@ export const authenticate: MiddlewareHandler<{
     return next();
   }
 
+  if (presented.startsWith('st_')) {
+    const tokenHash = await sha256Hex(presented);
+    const row = await c.env.DB.prepare(
+      `SELECT u.id, u.email, u.name, u.role, u.tenant_id, s.expires_at
+       FROM user_sessions s
+       JOIN users u ON u.id = s.user_id
+       WHERE s.token_hash = ?`,
+    )
+      .bind(tokenHash)
+      .first<{ id: string; email: string; name: string; role: 'admin' | 'tenant'; tenant_id: string | null; expires_at: number }>();
+
+    if (!row || row.expires_at <= nowSeconds()) {
+      return c.json({ error: 'Sesi login tidak valid atau sudah kedaluwarsa. Silakan masuk ulang.' }, 401);
+    }
+
+    c.set('user', { id: row.id, email: row.email, name: row.name, role: row.role });
+    if (row.role === 'admin') {
+      c.set('role', 'admin');
+      return next();
+    }
+
+    const tenant = row.tenant_id ? await getTenantById(c.env, row.tenant_id) : null;
+    if (!tenant) {
+      return c.json({ error: 'Akun ini belum terhubung ke bisnis aktif.' }, 403);
+    }
+    if (tenant.status !== 'active') {
+      return c.json({ error: 'Bisnis ini nonaktif. Hubungi admin platform.' }, 403);
+    }
+    c.set('role', 'tenant');
+    c.set('tenant', tenant);
+    return next();
+  }
+
   const tenant = await getTenantByApiKeyHash(c.env, await sha256Hex(presented));
   if (!tenant) {
-    return c.json({ error: 'API key tidak dikenal.' }, 401);
+    return c.json({ error: 'Token atau API key tidak dikenal.' }, 401);
   }
   if (tenant.status !== 'active') {
     return c.json({ error: 'Tenant ini nonaktif. Hubungi admin platform.' }, 403);

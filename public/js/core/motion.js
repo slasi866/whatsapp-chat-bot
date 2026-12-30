@@ -98,7 +98,13 @@ export function transition(swap) {
     swap();
     return;
   }
-  document.startViewTransition(swap);
+  try {
+    const vt = document.startViewTransition(swap);
+    vt.ready?.catch(() => {});
+    vt.finished?.catch(() => {});
+  } catch {
+    swap();
+  }
 }
 
 /** Three bouncing dots, shown while an agent's reply is in flight. */

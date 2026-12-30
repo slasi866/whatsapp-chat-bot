@@ -108,14 +108,22 @@ export class LlmError extends Error {
 }
 
 async function send(url: string, headers: Record<string, string>, body: unknown) {
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  });
-  if (!response.ok) throw new LlmError(response.status, await response.text());
-  return response.json();
+  const maxAttempts = 2;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (response.ok) return response.json();
+    const text = await response.text();
+    if (attempt < maxAttempts && (response.status === 502 || response.status === 503 || response.status === 504)) {
+      await new Promise((r) => setTimeout(r, 500));
+      continue;
+    }
+    throw new LlmError(response.status, text);
+  }
 }
 
 // --- OpenAI-compatible --------------------------------------------------

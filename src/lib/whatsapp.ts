@@ -21,6 +21,8 @@ export interface WhatsAppClient {
   react(to: string, waMessageId: string, emoji: string): Promise<void>;
   /** Uploads bytes to WhatsApp media storage and returns the media id. */
   uploadMedia(bytes: Uint8Array, mimeType: string): Promise<string>;
+  /** Indicates typing presence to customer */
+  startTyping?(to: string): Promise<void>;
 }
 
 async function call(

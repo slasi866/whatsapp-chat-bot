@@ -28,6 +28,8 @@ import { dispatchOutbound, queueReply, type Outbound } from '../lib/outbox';
 import { recordEvent } from '../lib/operations';
 import operations from './operations';
 import { wahaConfig } from '../lib/waha';
+import { runHermesLearning, runKbChatbot } from '../lib/hermes';
+import { chatUrlOnboarding, onboardAdminFromUrl, startUrlOnboarding } from '../lib/onboarding';
 
 const admin = new Hono<{ Bindings: Env; Variables: AuthVars }>();
 
@@ -67,7 +69,7 @@ function page<T>(rows: T[], limit: number, offset: number) {
   };
 }
 
-const PLANS: Record<string, number> = { trial: 100, starter: 1000, growth: 5000, scale: 25000 };
+const PLANS: Record<string, number> = { trial: 100, starter: 1000, pro: 5000, enterprise: 50000, growth: 5000, scale: 25000 };
 
 /** Models the platform will actually route to. */
 const MODELS = new Set(['pesat-flash', 'pesat-pro', 'pesat-lite']);
@@ -256,6 +258,25 @@ admin.get('/me', async (c) => {
 });
 
 // --- Tenants -------------------------------------------------------------
+
+admin.post('/tenants/onboard-from-url', requireAdmin, async (c) => {
+  const body = await c.req.json<Record<string, unknown>>().catch((): Record<string, unknown> => ({}));
+  const websiteUrl = str(body.website_url);
+  if (!websiteUrl) {
+    return c.json({ error: 'Masukkan URL website bisnisnya terlebih dahulu.' }, 400);
+  }
+  try {
+    const result = await onboardAdminFromUrl(c.env, websiteUrl, {
+      name: str(body.name) ?? undefined,
+      plan: str(body.plan) ?? undefined,
+      channel: body.channel === 'cloud' ? 'cloud' : 'waha',
+    });
+    return c.json(result, 201);
+  } catch (err) {
+    console.error('onboard-from-url error:', err);
+    return c.json({ error: `Gagal riset & buat bisnis: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
 
 admin.post('/tenants', requireAdmin, async (c) => {
   const body = await c.req.json<Record<string, unknown>>().catch((): Record<string, unknown> => ({}));
@@ -913,6 +934,94 @@ admin.post('/tenants/:tenantId/documents/auto-research', requireTenantAccess, as
   }
 });
 
+/** Internal KB Chatbot: lets admins/users manage Knowledge Base & persona via chat. */
+admin.post('/tenants/:tenantId/kb-chat', requireTenantAccess, async (c) => {
+  const tenantId = c.req.param('tenantId');
+  const tenant = await getTenantById(c.env, tenantId);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  const message = str(body.message);
+  if (!message) return c.json({ error: 'Pesan tidak boleh kosong.' }, 400);
+  const history = Array.isArray(body.history)
+    ? body.history
+        .filter((h): h is { role: 'user' | 'assistant'; content: string } =>
+          typeof h === 'object' && h !== null && (h.role === 'user' || h.role === 'assistant') && typeof h.content === 'string')
+    : [];
+  try {
+    const result = await runKbChatbot(c.env, tenant, message, history);
+    if (result.documents_changed || result.actions_applied.length > 0) {
+      await invalidateTenantCache(c.env, tenant).catch(() => {});
+      await recordAudit(c.env, c.get('role') ?? 'tenant', 'kb.chatbot', {
+        tenantId,
+        detail: { source: 'kb_chatbot', actions: result.actions_applied },
+      });
+    }
+    return c.json(result);
+  } catch (err) {
+    console.error('kb-chat error:', err);
+    return c.json({ error: `Gagal memproses asisten KB: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
+
+/** Hermes Auto-Learn: synthesizes KB updates from repeated unanswered/agent-corrected chats. */
+admin.post('/tenants/:tenantId/knowledge/hermes-learn', requireTenantAccess, async (c) => {
+  const tenantId = c.req.param('tenantId');
+  const tenant = await getTenantById(c.env, tenantId);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  try {
+    const result = await runHermesLearning(c.env, tenant);
+    if (result.learned.length > 0) {
+      await recordAudit(c.env, c.get('role') ?? 'tenant', 'kb.hermes_learn', {
+        tenantId,
+        detail: { source: 'hermes_auto_learn', learned: result.learned },
+      });
+    }
+    return c.json(result);
+  } catch (err) {
+    console.error('hermes-learn error:', err);
+    return c.json({ error: `Hermes gagal menganalisa: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
+
+/** UX-Expert URL-first onboarding: user gives website URL, AI interviews until ready. */
+admin.post('/tenants/:tenantId/onboarding/start', requireTenantAccess, async (c) => {
+  const tenantId = c.req.param('tenantId');
+  const tenant = await getTenantById(c.env, tenantId);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  const websiteUrl = typeof body.website_url === 'string' ? body.website_url.trim() : (tenant.website_url ?? '');
+  if (!websiteUrl) return c.json({ error: 'Masukkan URL website bisnis Anda terlebih dahulu.' }, 400);
+  try {
+    const result = await startUrlOnboarding(c.env, tenant, websiteUrl);
+    return c.json(result);
+  } catch (err) {
+    console.error('onboarding start error:', err);
+    return c.json({ error: `Gagal memulai onboarding: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
+
+admin.post('/tenants/:tenantId/onboarding/chat', requireTenantAccess, async (c) => {
+  const tenantId = c.req.param('tenantId');
+  const tenant = await getTenantById(c.env, tenantId);
+  if (!tenant) return c.json({ error: 'Tenant tidak ditemukan.' }, 404);
+  const body = await c.req.json<Record<string, unknown>>().catch(() => ({} as Record<string, unknown>));
+  const message = typeof body.message === 'string' ? body.message.trim() : '';
+  if (!message) return c.json({ error: 'Pesan wajib diisi.' }, 400);
+  const history = Array.isArray(body.history)
+    ? body.history.filter(
+        (m): m is { role: 'user' | 'assistant'; content: string } =>
+          Boolean(m && typeof m === 'object' && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string'),
+      )
+    : [];
+  try {
+    const result = await chatUrlOnboarding(c.env, tenant, message, history);
+    return c.json(result);
+  } catch (err) {
+    console.error('onboarding chat error:', err);
+    return c.json({ error: `Gagal memproses jawaban onboarding: ${err instanceof Error ? err.message : String(err)}` }, 500);
+  }
+});
+
 admin.get('/tenants/:tenantId/documents', requireTenantAccess, async (c) => {
   const tenantId = c.req.param('tenantId');
   await finalizeDocuments(c.env, tenantId).catch((error) => console.error('Index status refresh deferred', error));
@@ -1187,23 +1296,29 @@ async function probeLlm(config: LlmConfig, meter: (input: number, output: number
   const started = Date.now();
   const base = { provider: config.provider, model: config.model, base_url: config.baseUrl };
   try {
-    const result = await complete(
-      config,
-      [
-        {
-          role: 'system',
-          content:
-            'You are a WhatsApp assistant. When a customer asks for a human, call escalate_to_human.',
-        },
-        { role: 'user', content: 'Saya mau bicara dengan orangnya saja, bukan bot.' },
-      ],
-      true,
-    );
+    const [result, lead] = await Promise.all([
+      complete(
+        config,
+        [
+          {
+            role: 'system',
+            content:
+              'You are a WhatsApp assistant. When a customer asks for a human, call escalate_to_human.',
+          },
+          { role: 'user', content: 'Saya mau bicara dengan orangnya saja, bukan bot.' },
+        ],
+        true,
+      ),
+      complete(
+        config,
+        [
+          { role: 'system', content: 'Call capture_lead when the customer gives their name and purchase interest. Do not invent contact details.' },
+          { role: 'user', content: 'Nama saya Budi. Saya ingin membeli Produk Alpha. Simpan minat saya.' },
+        ],
+        true,
+      ),
+    ]);
     await meter(result.inputTokens, result.outputTokens);
-    const lead = await complete(config, [
-      { role: 'system', content: 'Call capture_lead when the customer gives their name and purchase interest. Do not invent contact details.' },
-      { role: 'user', content: 'Nama saya Budi. Saya ingin membeli Produk Alpha. Simpan minat saya.' },
-    ], true);
     await meter(lead.inputTokens, lead.outputTokens);
     const escalationOk = result.toolCalls.some((call) => call.function.name === 'escalate_to_human' && Boolean(parseToolArguments(call).reason));
     const leadOk = lead.toolCalls.some((call) => call.function.name === 'capture_lead' && Boolean(parseToolArguments(call).name) && Boolean(parseToolArguments(call).interest));

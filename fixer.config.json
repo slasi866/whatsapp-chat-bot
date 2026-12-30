@@ -1,0 +1,18 @@
+{
+  "api_url": "https://pesat-wa-bot.pesat-wa-bot.workers.dev",
+  "base_branch": "main",
+
+  "app_name": "Pesat AI WhatsApp Chatbot",
+  "app_stack": "Cloudflare Worker (Hono, TypeScript) + static dashboard in public/ + D1 database + Vectorize + DeepSeek",
+
+  "check_cmd": "npm run typecheck",
+  "test_cmd": "npx vitest run",
+  "cache_bump_cmd": "",
+  "migrate_cmd": "",
+  "deploy_cmd": "npx wrangler deploy",
+
+  "allowed_paths": "src/,public/,test/,migrations/",
+  "protected_paths": "public/vendor/",
+  "allow_workflow_edits": false,
+  "allow_migrations_for_bugs": false
+}

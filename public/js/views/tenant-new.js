@@ -21,9 +21,9 @@ import { go, tenantPath } from '../core/router.js';
 import { toast } from '../core/toast.js';
 
 const PLANS = [
-  { value: 'starter', label: 'starter - 1.000 pesan/bulan' },
-  { value: 'growth', label: 'growth - 5.000 pesan/bulan' },
-  { value: 'scale', label: 'scale - 25.000 pesan/bulan' },
+  { value: 'starter', label: 'Starter - 1.000 pesan/bulan' },
+  { value: 'growth', label: 'Growth - 5.000 pesan/bulan' },
+  { value: 'scale', label: 'Scale - 25.000 pesan/bulan' },
 ];
 
 const LANGUAGES = [
@@ -274,18 +274,69 @@ export async function render() {
     errorSlot,
   );
 
-  requestAnimationFrame(() => fields.name.focus());
+  const urlInput = input({ id: 'onboard-url', type: 'text', placeholder: 'https://bisnisanda.com' });
+  const optNameInput = input({ id: 'onboard-name', type: 'text', placeholder: 'Opsional (diambil otomatis dari website)' });
+  const urlSubmit = button({
+    label: 'Riset Online & Buat Company Otomatis',
+    iconName: 'sparkles',
+    variant: 'primary',
+    type: 'button',
+    onClick: async () => {
+      const website_url = urlInput.value.trim();
+      if (!website_url) {
+        toast('Masukkan URL website bisnisnya dulu.', 'error');
+        urlInput.focus();
+        return;
+      }
+      setLoading(urlSubmit, true);
+      try {
+        const res = await endpoints.onboardTenantFromUrl({
+          website_url,
+          name: optNameInput.value.trim() || undefined,
+          channel: 'waha',
+        });
+        toast(`Berhasil riset online & membuat ${res.tenant.name}!`, 'success');
+        go(tenantPath(res.tenant.id, 'setup'));
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        setLoading(urlSubmit, false);
+      }
+    },
+  });
+
+  const urlOnboardingCard = card(
+    cardHead('Onboarding Cepat: Cukup Masukkan URL Website'),
+    cardBody(
+      h('div', { class: 'col', style: { gap: '14px' } },
+        notice('Cukup masukkan link website bisnisnya. Sistem akan riset online terlebih dahulu, mengisi profil & Knowledge Base secara otomatis, lalu lanjut ke AI Interview jika ada detail tambahan.', 'info'),
+        h('div', { class: 'grid form' },
+          field({ label: 'URL Website Bisnis', id: 'onboard-url', control: urlInput, hint: 'Contoh: https://jdp.team atau namatoko.com' }),
+          field({ label: 'Nama Company (opsional)', id: 'onboard-name', control: optNameInput }),
+        ),
+        h('div', { class: 'row' }, urlSubmit),
+      ),
+    ),
+  );
+
+  requestAnimationFrame(() => urlInput.focus());
 
   return h(
     'div',
     {},
-    pageHead('Tambah Company Baru', 'Isi data bisnis yang akan menggunakan bot WhatsApp.', [
+    pageHead('Tambah Company Baru', 'Cukup masukkan URL website, sistem akan riset online dan menyiapkan bot secara otomatis.', [
       h(
         'a',
         { class: 'btn btn--ghost', href: '#/tenants' },
         h('span', { class: 'btn-label', text: 'Batal' }),
       ),
     ]),
-    h('div', { style: { maxWidth: '840px' } }, form),
+    h('div', { class: 'col', style: { maxWidth: '840px', gap: '20px' } },
+      urlOnboardingCard,
+      h('details', { style: { border: '1px solid var(--c-border)', borderRadius: '12px', padding: '14px 18px' } },
+        h('summary', { style: { cursor: 'pointer', fontWeight: '600', color: 'var(--c-text-2)' } }, 'Atau isi manual (opsi lanjutan)'),
+        h('div', { style: { marginTop: '16px' } }, form),
+      ),
+    ),
   );
 }

@@ -42,6 +42,11 @@ export interface Env {
   META_CONFIG_ID?: string;
   BUILD_VERSION?: string;
   CF_VERSION_METADATA?: { id: string; tag: string; timestamp: string };
+  // JDP AI Fixer Skill (optional secrets/vars)
+  FIXER_TOKEN?: string;
+  GITHUB_TOKEN?: string;
+  GITHUB_REPO?: string;
+  FIXER_TEST_CMD?: string;
 }
 
 export interface Tenant {
@@ -96,6 +101,8 @@ export interface Tenant {
   input_cost_per_million?: number | null;
   output_cost_per_million?: number | null;
   embedding_cost_per_million?: number | null;
+  website_url?: string | null;
+  onboarded_at?: number | null;
 }
 
 export interface Conversation {

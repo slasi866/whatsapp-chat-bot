@@ -160,6 +160,10 @@ export function createWahaClient(config: WahaConfig): WhatsAppClient {
       for (const byte of bytes) binary += String.fromCharCode(byte);
       return `data:${mimeType};base64,${btoa(binary)}`;
     },
+
+    async startTyping(to) {
+      await request(config, '/api/startTyping', { session, chatId: chatId(to) }).catch(() => null);
+    },
   };
 }
 

@@ -7,8 +7,8 @@ compatibility_flags = ["nodejs_compat"]
 # `wrangler secret put` (deployed) -- see .dev.vars.example.
 [vars]
 GRAPH_API_VERSION = "v23.0"
-LLM_BASE_URL = "https://api.pesatrouter.com/v1"
-DEFAULT_MODEL = "pesat-flash"
+LLM_BASE_URL = "https://api.deepseek.com/v1"
+DEFAULT_MODEL = "deepseek-chat"
 EMBEDDING_MODEL = "@cf/baai/bge-m3"
 # Transcripts are kept this long; dedupe rows only need to outlive Meta retries.
 MESSAGE_RETENTION_DAYS = "90"

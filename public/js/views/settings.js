@@ -48,20 +48,21 @@ const CHANNELS = [
 
 const BOT_MODES = [
   { value: 'knowledge', label: 'Jawab pelanggan — berdasarkan info bisnis yang diisi' },
-  { value: 'advisor', label: 'Sapa Advisor — wawancara 5 pertanyaan + proposal' },
+  { value: 'advisor', label: 'Hybrid Advisor + Knowledge Base — diagnosa interaktif 5 langkah' },
 ];
 
 const PLANS = [
-  { value: 'starter', label: 'starter' },
-  { value: 'growth', label: 'growth' },
-  { value: 'scale', label: 'scale' },
+  { value: 'trial', label: 'Trial (100 chat / bln)' },
+  { value: 'starter', label: 'Starter (1.000 chat / bln)' },
+  { value: 'growth', label: 'Growth (5.000 chat / bln)' },
+  { value: 'scale', label: 'Scale (25.000 chat / bln)' },
 ];
 
 const STATUSES = [
   { value: 'active', label: 'aktif' },
   { value: 'suspended', label: 'suspend' },
 ];
-const PLAN_DEFAULTS = { starter: 1000, growth: 5000, scale: 25000 };
+const PLAN_DEFAULTS = { trial: 100, starter: 1000, pro: 5000, enterprise: 50000, growth: 5000, scale: 25000 };
 
 export function skeleton() {
   return h('div', {}, pageHead('Pengaturan', 'Memuat...'), skeletonTable(6, 2));
@@ -180,12 +181,12 @@ export async function render({ isCurrent = () => true } = {}) {
   const quotaHint = h('span', { class: 'hint' });
   const syncQuotaHint = () => {
     if (!adminFields) return;
-    const standard = PLAN_DEFAULTS[adminFields.plan.value];
+    const standard = PLAN_DEFAULTS[adminFields.plan.value] ?? 1000;
     quotaHint.textContent = Number(adminFields.quota.value) === standard
       ? `Default paket ${adminFields.plan.value}: ${standard.toLocaleString('id-ID')} pesan.`
       : `Kuota custom; default paket ${adminFields.plan.value} adalah ${standard.toLocaleString('id-ID')} pesan.`;
   };
-  adminFields?.plan.addEventListener('change', () => { adminFields.quota.value = PLAN_DEFAULTS[adminFields.plan.value]; syncQuotaHint(); });
+  adminFields?.plan.addEventListener('change', () => { adminFields.quota.value = PLAN_DEFAULTS[adminFields.plan.value] ?? 1000; syncQuotaHint(); });
   adminFields?.quota.addEventListener('input', syncQuotaHint);
   syncQuotaHint();
 
@@ -479,11 +480,18 @@ export async function render({ isCurrent = () => true } = {}) {
               }
             },
             onError: (errMsg) => {
-              toast(errMsg, 'error');
+              const friendly = /already registered|already in use|sudah dipakai/i.test(String(errMsg))
+                ? 'Nomor ini sudah terdaftar di aplikasi WhatsApp HP/Business lain. Untuk pakai nomor aktif tanpa hapus WA di HP, ubah cara sambung ke WAHA (scan QR).'
+                : errMsg;
+              toast(friendly, 'error');
             },
           });
         } catch (err) {
-          toast(err.message, 'error');
+          const msg = err?.message || String(err);
+          const friendly = /already registered|already in use|sudah dipakai/i.test(msg)
+            ? 'Nomor ini sudah terdaftar di aplikasi WhatsApp HP/Business lain. Untuk pakai nomor aktif tanpa hapus WA di HP, ubah cara sambung ke WAHA (scan QR).'
+            : msg;
+          toast(friendly, 'error');
         } finally {
           setLoading(connectFbButton, false);
         }
@@ -699,24 +707,26 @@ export async function render({ isCurrent = () => true } = {}) {
       card(
         cardHead(
           'Sambungan WhatsApp',
-          isConnected && fields.channel.value === 'cloud' ? connectFbButton : null,
-          waDiagButton,
+          admin && isConnected && fields.channel.value === 'cloud' ? connectFbButton : null,
+          admin ? waDiagButton : null,
         ),
         cardBody(
           h(
             'div',
             { class: 'col', style: { gap: '16px' } },
             engineFields,
-            // Connecting the number is ours to do, on the platform's Perangkat
-            // WhatsApp page: the QR, the session and the key behind it are
-            // shared across clients. A client sees only whether their number is
-            // on, and who to ask when it is not.
-            wahaConnect = tenant.channel !== 'waha' || !tenant.waha_base_url
+            !admin
+              ? notice(
+                  tenant.wa_phone_number_id || (tenant.channel === 'waha' && tenant.waha_base_url)
+                    ? 'Sambungan WhatsApp dikelola oleh admin platform dan sudah terkonfigurasi.'
+                    : 'Sambungan WhatsApp dikelola oleh admin platform. Hubungi admin untuk menghubungkan nomor bisnis Anda.',
+                  'info',
+                )
+              : null,
+            wahaConnect = !admin || tenant.channel !== 'waha' || !tenant.waha_base_url
               ? null
-              : admin
-                ? wahaConnectCard(tenant.id)
-                : wahaStatusForClient(tenant),
-            statusBanner,
+              : wahaConnectCard(tenant.id),
+            admin ? statusBanner : null,
             manualFields,
           ),
         ),
@@ -805,7 +815,6 @@ export async function render({ isCurrent = () => true } = {}) {
               'div',
               { class: 'grid form' },
               field({ label: 'Nama company', id: 's-name', control: fields.name }),
-              field({ label: 'Bahasa balasan bot', id: 's-lang', control: fields.language }),
               field({
                 label: 'Mode bot',
                 id: 's-bot-mode',
@@ -924,7 +933,7 @@ export async function render({ isCurrent = () => true } = {}) {
   );
   // Meta templates and webhook subscription only apply to Cloud API tenants.
   // A WAHA tenant has no Meta App, so showing these would only confuse.
-  if ((tenant.channel ?? 'cloud') === 'cloud') {
+  if (admin && (tenant.channel ?? 'cloud') === 'cloud') {
     form.insertBefore(card(cardHead('Notifikasi eskalasi'), cardBody(
       field({ label: 'Nama template Meta yang disetujui', control: fields.escalationTemplate, id: 's-escalation-template', hint: 'Parameter body: nama company, nomor customer, alasan. Kosong: notifikasi teks hanya saat jendela agent terbuka.' }),
       h('div', { class: 'row' }, templatePicker),

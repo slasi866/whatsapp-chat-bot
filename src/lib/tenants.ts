@@ -115,12 +115,16 @@ export async function resolveLlmConfig(env: Env, tenant: Tenant): Promise<LlmCon
     if (!platform.baseUrl) {
       throw new Error('Platform belum punya base URL model. Isi di Pengaturan platform.');
     }
+    const mappedModel =
+      tenant.model && /^pesat-/i.test(tenant.model) && !platform.baseUrl.includes('pesatrouter.com')
+        ? platform.model
+        : tenant.model || platform.model;
     return {
       provider: platform.provider,
       wire: platform.wire,
       baseUrl: platform.baseUrl,
       apiKey: platform.apiKey,
-      model: tenant.model || platform.model,
+      model: mappedModel,
     };
   }
 

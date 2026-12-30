@@ -94,10 +94,9 @@ export async function render() {
               h('div', { class: 'row wrap', style: { gap: '6px' } }, advisor.choices.map((option) => badge(option))),
             )
           : notice('Model tidak mengirim pilihan ganda di giliran ini.', advisor.final ? 'info' : 'warn'),
-        h('div', { class: 'section-title' }, h('h2', { text: 'Gambar yang akan dibuat' })),
-        advisor.imagePrompt
-          ? h('div', { class: 'passage-text', text: advisor.imagePrompt })
-          : notice('Model tidak menyertakan tag [IMAGE:...] di giliran ini.', 'warn'),
+        result.passages?.length
+          ? h('div', { class: 'section-title' }, h('h2', { text: `Knowledge base dibaca (${result.passages.length})` }))
+          : null,
       );
       return;
     }

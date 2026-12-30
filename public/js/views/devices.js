@@ -92,6 +92,13 @@ export async function render({ isCurrent = () => true } = {}) {
                 onClick: () => openConnect(device),
               })
             : null,
+          connectable && device.status !== 'WORKING'
+            ? button({
+                label: 'Restart Sesi',
+                size: 'sm',
+                onClick: () => restartDevice(device),
+              })
+            : null,
           // The number is usually in someone else's hand, and a QR lives under
           // a minute: sending screenshots never catches it, so send a link.
           connectable
@@ -141,6 +148,17 @@ export async function render({ isCurrent = () => true } = {}) {
     toast('Sesi disiapkan. QR muncul dalam beberapa detik.', 'info');
   }
 
+
+  async function restartDevice(device) {
+    try {
+      toast('Memulai ulang sesi WAHA...', 'info');
+      await endpoints.wahaStart(device.id, 'start');
+      toast('Perintah restart berhasil dikirim. Memperbarui status...', 'success');
+      setTimeout(load, 2500);
+    } catch (error) {
+      toast(error.message || 'Gagal memulai ulang sesi', 'error');
+    }
+  }
 
   /**
    * Mints a short-lived link the number's owner can open themselves, and puts

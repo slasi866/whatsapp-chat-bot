@@ -3,6 +3,8 @@ import type { Env, InboundJob } from './types';
 import webhook from './routes/webhook';
 import demo from './routes/demo';
 import admin from './routes/admin';
+import auth from './routes/auth';
+import { chatRoutes, fixerCallbacks, platformAiRoutes, ticketRoutes } from './routes/fixer';
 import { processInboundJob, recoverJobs } from './lib/jobs';
 import { runRetention } from './handlers/retention';
 import { newId, nowSeconds } from './lib/ids';
@@ -19,7 +21,7 @@ app.get('/health', async (c) => {
 });
 
 /** Plans the landing page offers; anything else is a tampered form. */
-const BETA_PLANS = new Set(['', 'starter', 'growth', 'scale']);
+const BETA_PLANS = new Set(['', 'starter', 'pro', 'enterprise', 'growth', 'scale']);
 /** Submissions allowed from one address per hour, and the window in seconds. */
 const BETA_LIMIT = 3;
 const BETA_WINDOW = 3600;
@@ -133,6 +135,11 @@ app.get('/api/advisor/sessions/:sid', async (c) => {
   }, 200, headers);
 });
 
+app.route('/api/auth', auth);
+app.route('/api/fixer', fixerCallbacks);
+app.route('/api/tickets', ticketRoutes);
+app.route('/api/chat', chatRoutes);
+app.route('/api/platform', platformAiRoutes);
 app.route('/api/demo', demo);
 app.route('/webhook', webhook);
 app.route('/api', admin);

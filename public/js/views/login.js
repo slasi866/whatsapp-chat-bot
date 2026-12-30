@@ -4,6 +4,8 @@ import { BRAND, brandMark } from '../components/brand.js';
 import { prefersReducedMotion } from '../core/motion.js';
 import { onTeardown } from '../core/router.js';
 import { locale, switchLocale, t } from '../core/i18n.js';
+import { applyTheme, resolvedTheme } from '../core/theme.js';
+import { endpoints } from '../core/api.js';
 import {
   button,
   card,
@@ -30,11 +32,11 @@ function demoThread() {
     h(
       'div',
       { class: 'login-demo-head' },
-      h('span', { class: 'avatar avatar--sm', style: { background: '#00a884', color: '#fff', fontWeight: '700' }, text: 'S' }),
+      h('span', { class: 'avatar avatar--sm', style: { background: '#00a884', color: '#fff', fontWeight: '700' }, text: 'P' }),
       h(
         'span',
         { class: 'col', style: { gap: '1px' } },
-        h('span', { class: 'strong t-sm', style: { color: 'var(--c-text)' }, text: 'Sapa AI Assistant' }),
+        h('span', { class: 'strong t-sm', style: { color: 'var(--c-text)' }, text: 'Pesat AI Assistant' }),
         h('span', { class: 't-xs', style: { color: '#059669', display: 'flex', alignItems: 'center', gap: '4px' } },
           h('span', { style: { width: '6px', height: '6px', borderRadius: '50%', background: '#22c55e', display: 'inline-block' } }),
           'Online · Membalas < 2 dtk',
@@ -69,11 +71,29 @@ function demoThread() {
  * Modern, cohesive SaaS login view.
  */
 export function renderLogin(onSubmit) {
+  let mode = 'login'; // 'login' | 'register' | 'apikey'
+
+  const emailInput = input({
+    id: 'login-email',
+    type: 'email',
+    placeholder: 'nama@bisnis.com',
+    autocomplete: 'email',
+  });
+  const passInput = input({
+    id: 'login-password',
+    type: 'password',
+    placeholder: 'Minimal 6 karakter',
+    autocomplete: 'current-password',
+  });
+  const urlInput = input({
+    id: 'register-url',
+    type: 'text',
+    placeholder: 'https://bisnisanda.com',
+  });
   const keyInput = input({
     id: 'api-key',
     type: 'password',
     placeholder: 'pk_... atau key admin',
-    required: true,
     autocomplete: 'current-password',
   });
   const remember = checkbox({ id: 'remember', label: 'Ingat saya di browser ini', checked: true });
@@ -87,6 +107,66 @@ export function renderLogin(onSubmit) {
     style: { height: '44px', fontSize: '15px', fontWeight: '650' },
   });
 
+  const headingTitle = h('h1', { text: 'Masuk ke Dashboard' });
+  const headingDesc = h('p', { class: 'muted t-sm', text: 'Masuk sebagai admin atau pemilik bisnis untuk mengelola bot WhatsApp Anda.' });
+
+  const urlField = field({
+    label: 'URL Website Bisnis',
+    id: 'register-url',
+    control: urlInput,
+    hint: 'Cukup masukkan website Anda, AI kami akan langsung mempelajari bisnis Anda.',
+  });
+  const emailField = field({ label: 'Email', id: 'login-email', control: emailInput });
+  const passField = field({ label: 'Kata Sandi', id: 'login-password', control: passInput });
+  const keyField = field({
+    label: 'API Key Akses',
+    id: 'api-key',
+    control: keyInput,
+    hint: 'Opsional: masuk langsung menggunakan API key.',
+  });
+
+  const tabLogin = button({ label: 'Masuk', size: 'sm', variant: 'primary', type: 'button', onClick: () => setMode('login') });
+  const tabRegister = button({ label: 'Daftar Bisnis Baru', size: 'sm', type: 'button', onClick: () => setMode('register') });
+  const apiKeyToggle = h('button', {
+    type: 'button',
+    class: 'btn btn--sm',
+    style: { background: 'transparent', border: 'none', color: 'var(--c-text-2)', textDecoration: 'underline', alignSelf: 'center' },
+    text: 'Masuk dengan API Key',
+    onClick: () => setMode(mode === 'apikey' ? 'login' : 'apikey'),
+  });
+
+  function setMode(next) {
+    mode = next;
+    errorSlot.replaceChildren();
+    urlField.hidden = mode !== 'register';
+    emailField.hidden = mode === 'apikey';
+    passField.hidden = mode === 'apikey';
+    keyField.hidden = mode !== 'apikey';
+
+    tabLogin.classList.toggle('btn--primary', mode === 'login');
+    tabRegister.classList.toggle('btn--primary', mode === 'register');
+
+    if (mode === 'login') {
+      headingTitle.textContent = 'Masuk ke Dashboard';
+      headingDesc.textContent = 'Masuk sebagai admin atau pemilik bisnis dengan email dan kata sandi.';
+      submit.textContent = 'Masuk ke Dashboard';
+      apiKeyToggle.textContent = 'Masuk dengan API Key';
+      requestAnimationFrame(() => emailInput.focus());
+    } else if (mode === 'register') {
+      headingTitle.textContent = 'Daftarkan Bisnis Anda';
+      headingDesc.textContent = 'Cukup masukkan URL website Anda — AI kami akan interview & menyiapkan bot secara otomatis.';
+      submit.textContent = 'Buat Akun & Mulai Setup AI';
+      apiKeyToggle.textContent = 'Masuk dengan API Key';
+      requestAnimationFrame(() => urlInput.focus());
+    } else {
+      headingTitle.textContent = 'Masuk dengan API Key';
+      headingDesc.textContent = 'Masukkan API key admin atau tenant Anda.';
+      submit.textContent = 'Masuk dengan Key';
+      apiKeyToggle.textContent = 'Kembali ke Login Email';
+      requestAnimationFrame(() => keyInput.focus());
+    }
+  }
+
   const form = h(
     'form',
     {
@@ -96,15 +176,34 @@ export function renderLogin(onSubmit) {
         event.preventDefault();
         errorSlot.replaceChildren();
 
-        const key = keyInput.value.trim();
-        if (!key) return;
-
+        const keepSignedIn = remember.querySelector('input').checked;
         setLoading(submit, true);
         try {
-          await onSubmit(key, remember.querySelector('input').checked);
+          if (mode === 'apikey') {
+            const key = keyInput.value.trim();
+            if (!key) throw new Error('Masukkan API key terlebih dahulu.');
+            await onSubmit(key, keepSignedIn);
+          } else if (mode === 'register') {
+            const website_url = urlInput.value.trim();
+            const email = emailInput.value.trim();
+            const password = passInput.value;
+            if (!website_url || !email || !password) {
+              throw new Error('URL website, email, dan kata sandi wajib diisi.');
+            }
+            const res = await endpoints.registerBusiness({ website_url, email, password });
+            await onSubmit(res.token, keepSignedIn);
+          } else {
+            const email = emailInput.value.trim();
+            const password = passInput.value;
+            if (!email || !password) {
+              throw new Error('Email dan kata sandi wajib diisi.');
+            }
+            const res = await endpoints.loginEmail(email, password);
+            await onSubmit(res.token, keepSignedIn);
+          }
         } catch (error) {
           const message = error.status === 401
-            ? 'API key tidak valid. Silakan periksa kembali atau hubungi admin.'
+            ? (mode === 'apikey' ? 'API key tidak valid.' : 'Email atau kata sandi salah.')
             : error.message;
           errorSlot.replaceChildren(
             h(
@@ -114,22 +213,20 @@ export function renderLogin(onSubmit) {
               h('div', { text: message }),
             ),
           );
-          keyInput.focus();
-          keyInput.select();
         } finally {
           setLoading(submit, false);
         }
       },
     },
-    field({
-      label: 'API Key Akses',
-      id: 'api-key',
-      control: keyInput,
-      hint: 'Key admin membuka semua bisnis. Key tenant membuka toko Anda saja.',
-    }),
+    h('div', { class: 'row', style: { gap: '8px' } }, tabLogin, tabRegister),
+    urlField,
+    emailField,
+    passField,
+    keyField,
     remember,
     submit,
     errorSlot,
+    apiKeyToggle,
   );
 
   const points = [
@@ -213,6 +310,18 @@ export function renderLogin(onSubmit) {
     },
   }, 'EN');
 
+  const themeBtn = h('button', {
+    type: 'button',
+    class: 'btn btn--sm',
+    title: 'Ganti tema gelap/terang',
+    style: { background: 'var(--c-surface-2, rgba(255,255,255,0.06))', border: '1px solid var(--c-border)', color: 'var(--c-text)' },
+    onClick: () => {
+      const next = resolvedTheme() === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      themeBtn.replaceChildren(icon(next === 'dark' ? 'sun' : 'moon', 15));
+    },
+  }, icon(resolvedTheme() === 'dark' ? 'sun' : 'moon', 15));
+
   const node = h(
     'div',
     { class: 'login' },
@@ -223,7 +332,8 @@ export function renderLogin(onSubmit) {
       h(
         'div',
         { class: 'login-topbar' },
-        h('div', { class: 'row', style: { gap: '4px', background: '#f1f5f9', padding: '3px', borderRadius: '8px' } }, langIdBtn, langEnBtn),
+        themeBtn,
+        h('div', { class: 'row', style: { gap: '4px', background: 'var(--c-surface-2, rgba(255,255,255,0.06))', padding: '3px', borderRadius: '8px', border: '1px solid var(--c-border)' } }, langIdBtn, langEnBtn),
       ),
       h(
         'div',
@@ -234,8 +344,8 @@ export function renderLogin(onSubmit) {
               'div',
               { class: 'col', style: { gap: '6px', marginBottom: '24px' } },
               h('div', { class: 'row', style: { gap: '10px', marginBottom: '8px' } }, brandMark()),
-              h('h1', { text: 'Masuk ke Dashboard' }),
-              h('p', { class: 'muted t-sm', text: 'Masukkan API key untuk mulai mengelola bot WhatsApp bisnis Anda.' }),
+              headingTitle,
+              headingDesc,
             ),
             form,
           ),
@@ -256,6 +366,6 @@ export function renderLogin(onSubmit) {
     ),
   );
 
-  requestAnimationFrame(() => keyInput.focus());
+  setMode('login');
   return node;
 }

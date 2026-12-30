@@ -2,6 +2,8 @@ import type { Env } from '../types';
 import { nowSeconds } from '../lib/ids';
 import { RESTORE_WINDOW_DAYS, purgeDeletedTenants } from '../lib/tenants';
 import { recordAudit } from '../lib/audit';
+import { runHermesLearning } from '../lib/hermes';
+import type { Tenant } from '../types';
 
 /**
  * Scheduled clean-up.
@@ -53,6 +55,12 @@ export async function runRetention(env: Env): Promise<void> {
   const purged = await purgeDeletedTenants(env);
   for (const tenantId of purged) {
     await recordAudit(env, 'system', 'tenant.purge', { tenantId, detail: { after_days: RESTORE_WINDOW_DAYS } });
+  }
+
+  // Nightly Hermes self-learning sweep for active tenants (best-effort).
+  const activeTenants = await env.DB.prepare("SELECT * FROM tenants WHERE status = 'active' AND deleted_at IS NULL LIMIT 10").all<Tenant>();
+  for (const tenant of activeTenants.results) {
+    await runHermesLearning(env, tenant).catch((err) => console.warn(`hermes sweep skipped for ${tenant.id}`, err));
   }
 
   console.info(

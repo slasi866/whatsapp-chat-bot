@@ -3,7 +3,8 @@ import { endpoints } from '../core/api.js';
 import { store } from '../core/store.js';
 import { go, tenantPath } from '../core/router.js';
 import { pageHead } from '../components/shell.js';
-import { badge, button, card, cardBody, cardHead, notice } from '../components/ui.js';
+import { badge, button, card, cardBody, cardHead, input, notice, setLoading, textarea } from '../components/ui.js';
+import { toast } from '../core/toast.js';
 import { icon } from '../components/icon.js';
 import { skeletonTable } from '../components/feedback.js';
 
@@ -67,16 +68,16 @@ const STEPS = [
  */
 const CONNECT = {
   cloud: {
-    title: 'Hubungkan nomor WhatsApp',
-    body: 'Sambungkan nomor WhatsApp bisnis Anda lewat Facebook. Prosesnya cepat dan tidak perlu pengaturan teknis.',
+    title: 'Sambungan WhatsApp (Dikelola Admin)',
+    body: 'Sambungan nomor WhatsApp bisnis Anda akan dihubungkan dan dikelola oleh admin platform.',
     done: 'Nomor WhatsApp sudah terhubung.',
-    action: 'Hubungkan sekarang',
+    action: 'Lihat status',
   },
   waha: {
-    title: 'Hubungkan nomor WhatsApp',
-    body: 'Siapkan HP dengan nomor bisnis Anda. Tim kami akan membantu menghubungkannya — prosesnya sekitar 1 menit, Anda cukup scan QR dari HP.',
+    title: 'Sambungan WhatsApp (Dikelola Admin)',
+    body: 'Sambungan nomor WhatsApp bisnis Anda akan dihubungkan dan dikelola oleh admin platform.',
     done: 'Nomor WhatsApp sudah terhubung.',
-    action: 'Lihat status nomor',
+    action: 'Lihat status',
   },
 };
 
@@ -166,45 +167,181 @@ export async function render({ isCurrent = () => true } = {}) {
     );
   });
 
+  const tenant = store.tenant ?? store.ownTenant;
+  const obHistory = [];
+  const obUrlInput = input({
+    id: 'ob-url-input',
+    type: 'text',
+    value: tenant?.website_url ?? '',
+    placeholder: 'Contoh: https://bisnisanda.com',
+  });
+  const obStartBtn = button({
+    label: tenant?.website_url ? 'Riset Ulang & Mulai AI Interview' : 'Analisa Website & Mulai Interview',
+    iconName: 'sparkles',
+    variant: 'primary',
+    onClick: () => startInterview(),
+  });
+  const obThread = h('div', {
+    class: 'chat-scroll',
+    style: { minHeight: '160px', maxHeight: '300px', background: 'var(--c-chat-bg)', padding: '14px', borderRadius: '10px', display: 'none' },
+  });
+  const obChatInput = textarea({
+    id: 'ob-chat-input',
+    rows: 2,
+    placeholder: 'Jawab pertanyaan AI di sini...',
+  });
+  const obSendBtn = button({
+    label: 'Kirim',
+    iconName: 'send',
+    variant: 'primary',
+    onClick: () => sendInterview(),
+  });
+  const obFinishBtn = button({
+    label: 'Cukup, langsung setup bot',
+    size: 'sm',
+    onClick: () => sendInterview('Sudah cukup, langsung setup chatbot saya sekarang.'),
+  });
+  const obComposer = h('div', { class: 'col', style: { gap: '8px', display: 'none' } },
+    h('div', { class: 'row', style: { gap: '8px', alignItems: 'flex-end' } },
+      h('div', { style: { flex: '1' } }, obChatInput),
+      obSendBtn,
+    ),
+    h('div', { class: 'row between wrap', style: { gap: '8px' } },
+      h('span', { class: 't-xs faint', text: 'Tekan Enter untuk kirim.' }),
+      obFinishBtn,
+    ),
+  );
+  const obDoneSlot = h('div', {});
+
+  function obBubble(text, outbound) {
+    return h('div', { class: ['bubble', outbound && 'bubble--out'] }, h('div', { text, style: { whiteSpace: 'pre-wrap' } }));
+  }
+
+  async function startInterview() {
+    const url = obUrlInput.value.trim();
+    if (!url) {
+      toast('Masukkan URL website bisnis Anda dulu.', 'error');
+      return;
+    }
+    setLoading(obStartBtn, true);
+    obDoneSlot.replaceChildren();
+    try {
+      const res = await endpoints.onboardingStart(tenantId, url);
+      obHistory.length = 0;
+      obThread.replaceChildren(obBubble(res.reply, false));
+      obHistory.push({ role: 'assistant', content: res.reply });
+      obThread.style.display = 'flex';
+      obComposer.style.display = 'flex';
+      obChatInput.focus();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setLoading(obStartBtn, false);
+    }
+  }
+
+  async function sendInterview(preset = null) {
+    const text = (preset ?? obChatInput.value).trim();
+    if (!text) return;
+    obThread.appendChild(obBubble(text, true));
+    obThread.scrollTop = obThread.scrollHeight;
+    if (!preset) obChatInput.value = '';
+    setLoading(obSendBtn, true);
+    try {
+      const res = await endpoints.onboardingChat(tenantId, text, obHistory);
+      obHistory.push({ role: 'user', content: text }, { role: 'assistant', content: res.reply });
+      obThread.appendChild(obBubble(res.reply, false));
+      obThread.scrollTop = obThread.scrollHeight;
+      if (res.done) {
+        obComposer.style.display = 'none';
+        obDoneSlot.replaceChildren(
+          notice(
+            `Setup selesai! Chatbot ${res.setup_summary?.company_name ?? ''} sudah siap digunakan.`,
+            'success',
+          ),
+          h('div', { class: 'row wrap', style: { gap: '8px', marginTop: '10px' } },
+            button({ label: 'Coba Bot Sekarang', variant: 'primary', size: 'sm', onClick: () => go(tenantPath(tenantId, 'sandbox')) }),
+            button({ label: 'Update Info via Chat', size: 'sm', onClick: () => go(tenantPath(tenantId, 'kb')) }),
+          ),
+        );
+        toast('Chatbot berhasil di-setup otomatis!', 'success');
+      }
+    } catch (err) {
+      obThread.appendChild(notice(err.message, 'danger'));
+    } finally {
+      setLoading(obSendBtn, false);
+    }
+  }
+
+  obChatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendInterview();
+    }
+  });
+
+  const hasWebsite = Boolean(tenant?.website_url);
+  const wizardSteps = h(
+    'div',
+    { class: 'row wrap', style: { gap: '8px', alignItems: 'center' } },
+    badge(hasWebsite ? '1. URL sudah diriset' : '1. Masukkan URL', hasWebsite ? 'success' : 'info', true),
+    h('span', { class: 'faint t-xs', text: '→' }),
+    badge(tenant?.onboarded_at ? '2. AI Interview selesai' : '2. AI Interview', tenant?.onboarded_at ? 'success' : 'neutral', true),
+    h('span', { class: 'faint t-xs', text: '→' }),
+    badge(data.ready ? '3. Bot siap dipakai' : '3. Coba bot / WA', data.ready ? 'success' : 'neutral', true),
+  );
+
+  const onboardingCard = card(
+    cardHead('Setup Cepat: 3 Langkah', badge('AI Interview', 'info', true)),
+    cardBody(
+      h('div', { class: 'col', style: { gap: '12px' } },
+        wizardSteps,
+        h('p', {
+          class: 'muted t-sm',
+          text: hasWebsite
+            ? `Website ${tenant.website_url} sudah tersimpan. Lanjutkan AI Interview agar bot makin akurat, atau langsung coba bot sekarang.`
+            : 'Masukkan link website bisnis Anda. AI kami akan membaca website tersebut lalu mewawancarai Anda sebentar sampai chatbot siap dipakai.',
+        }),
+        h('div', { class: 'row wrap', style: { gap: '8px' } },
+          h('div', { style: { flex: '1', minWidth: '220px' } }, obUrlInput),
+          obStartBtn,
+        ),
+        hasWebsite
+          ? h('div', { class: 'row wrap', style: { gap: '8px' } },
+              button({ label: 'Coba bot sekarang', size: 'sm', onClick: () => go(tenantPath(tenantId, 'sandbox')) }),
+              button({ label: 'Update info via chat', size: 'sm', onClick: () => go(tenantPath(tenantId, 'kb')) }),
+            )
+          : null,
+        obThread,
+        obComposer,
+        obDoneSlot,
+      ),
+    ),
+  );
+
+  const checklistDrawer = h(
+    'details',
+    { style: { border: '1px solid var(--c-border)', borderRadius: '12px', padding: '12px 16px' } },
+    h(
+      'summary',
+      { style: { cursor: 'pointer', fontWeight: '600', color: 'var(--c-text-2)' } },
+      data.ready
+        ? `Status setup lengkap: semua ${steps.length} langkah selesai`
+        : `Lihat status detail setup (${finished} dari ${steps.length} selesai)`,
+    ),
+    h('div', { class: 'col', style: { gap: '12px', marginTop: '14px' } }, ...rows),
+  );
+
   mount(
     slot,
     h(
       'div',
       { class: 'col', style: { gap: '16px' } },
-      data.ready
-        ? notice('Semua langkah selesai! Bot Anda sudah aktif dan siap melayani pelanggan.', 'success')
-        : notice(
-            `${finished} dari ${steps.length} langkah sudah selesai. Ikuti urutan dari atas ke bawah.`,
-            'info',
-          ),
-      ...rows,
-      card(
-        cardHead('Butuh bantuan?'),
-        cardBody(
-          h(
-            'div',
-            { class: 'col', style: { gap: '8px' } },
-            h('p', {
-              class: 'muted t-sm',
-              text: 'Meski nomor belum terhubung, Anda tetap bisa mencoba bot di menu "Coba bot" — pesan tidak terkirim ke siapa pun.',
-            }),
-            // The written guide covers the Meta route only, so a WAHA tenant
-            // is sent to the one screen that actually connects their number.
-            data.channel === 'waha'
-              ? button({
-                  label: 'Buka halaman scan QR',
-                  size: 'sm',
-                  onClick: () => go(tenantPath(tenantId, 'settings')),
-                })
-              : h('a', {
-                  class: 'btn btn--sm',
-                  href: '/panduan/',
-                  target: '_blank',
-                  rel: 'noopener',
-                  text: 'Buka panduan sambungan WhatsApp',
-                }),
-          ),
-        ),
+      onboardingCard,
+      checklistDrawer,
+      notice(
+        'Meski nomor WhatsApp belum terhubung, Anda tetap bisa langsung mencoba bot di menu "Coba bot". Sambungan WhatsApp dikelola oleh admin.',
+        'info',
       ),
     ),
   );
@@ -212,7 +349,7 @@ export async function render({ isCurrent = () => true } = {}) {
   return h(
     'div',
     {},
-    pageHead('Mulai di sini', 'Ikuti 5 langkah ini supaya bot siap melayani pelanggan.'),
+    pageHead('Mulai di sini', 'Cukup masukkan URL website, jawab beberapa pertanyaan AI, lalu bot siap digunakan.'),
     slot,
   );
 }

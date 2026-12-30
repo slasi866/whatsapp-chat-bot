@@ -14,3 +14,11 @@ waha/.env
 
 # Screenshot QR sementara
 qr-whatsapp.png
+
+# Local agent skills
+.agent/
+.skills/
+
+# Temporary QA screenshots
+.proof/
+proof_*.png

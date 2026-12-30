@@ -27,6 +27,7 @@ export function parseRoute() {
   if (parts[0] === 'platform') return { name: 'platform', tenantId: null };
   if (parts[0] === 'audit') return { name: 'audit', tenantId: null };
   if (parts[0] === 'devices') return { name: 'devices', tenantId: null };
+  if (parts[0] === 'ai-fixer') return { name: 'ai-fixer', tenantId: null };
   return null;
 }
 

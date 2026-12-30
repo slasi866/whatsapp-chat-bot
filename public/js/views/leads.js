@@ -32,14 +32,36 @@ export async function render({ isCurrent = () => true } = {}) {
   const list = await pagedList({ label: 'lead', isCurrent,
     load: async (paging) => { const data = await endpoints.listLeads(id, paging); return { ...data, items: data.leads }; },
     renderRows: (rows) => rows.length ? dataTable([...COLUMNS, { label: 'Status' }, { label: 'Nilai penjualan' }], rows, (lead) => {
-      const state = select({ value: lead.status ?? 'new', options: ['new','qualified','won','lost'].map((value) => ({ value, label: value })) });
+      const state = select({
+        value: lead.status ?? 'new',
+        options: [
+          { value: 'new', label: 'Baru (New)' },
+          { value: 'qualified', label: 'Prospek (Qualified)' },
+          { value: 'won', label: 'Closing (Won)' },
+          { value: 'lost', label: 'Batal (Lost)' },
+        ],
+        onChange: async () => {
+          try {
+            await endpoints.updateLead(id, lead.id, {
+              status: state.value,
+              sale_value: value.value === '' ? null : Number(value.value),
+            });
+            toast(`Status lead diperbarui ke ${state.value}.`, 'success');
+          } catch (error) {
+            toast(error.message, 'error');
+          }
+        },
+      });
       const value = input({ type: 'number', min: '0', value: lead.sale_value ?? '', placeholder: 'Rupiah' }); value.step = 'any';
       const save = button({ label: 'Simpan', size: 'sm', onClick: async () => {
         setLoading(save, true);
         try { await endpoints.updateLead(id, lead.id, { status: state.value, sale_value: value.value === '' ? null : Number(value.value) }); toast('Lead diperbarui.', 'success'); }
         catch (error) { toast(error.message, 'error'); } finally { setLoading(save, false); }
       } });
-      return [lead.name || '-', lead.phone || '-', lead.email || '-', lead.interest || '-', lead.notes || '-', fmtDateTime(lead.created_at), state, h('div', { class: 'col' }, value, save)];
+      const displayPhone = lead.phone
+        ? (lead.phone.endsWith('@lid') ? `WA ID (${lead.phone.replace('@lid', '')})` : lead.phone)
+        : '-';
+      return [lead.name || '-', displayPhone, lead.email || '-', lead.interest || '-', lead.notes || '-', fmtDateTime(lead.created_at), state, h('div', { class: 'col' }, value, save)];
     }) : emptyCard({ iconName: 'target', title: 'Tidak ada lead', message: 'Ubah pencarian atau tunggu lead dari percakapan.' }),
   });
   const exportButton = h(
